@@ -1,0 +1,563 @@
+{
+  "openapi": "3.0.0",
+  "paths": {
+    "/health": {
+      "get": {
+        "operationId": "HealthController_check",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthStatusDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "La connexion à la base de données a échoué"
+          }
+        },
+        "summary": "Vérifier que l’API et la base de données répondent",
+        "tags": [
+          "health"
+        ]
+      }
+    },
+    "/candidatures": {
+      "post": {
+        "operationId": "CandidaturesController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCandidatureDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Candidature"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Payload invalide"
+          }
+        },
+        "summary": "Créer une candidature",
+        "tags": [
+          "candidatures"
+        ]
+      },
+      "get": {
+        "operationId": "CandidaturesController_findAll",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 10,
+              "example": 10,
+              "type": "number"
+            }
+          },
+          {
+            "name": "statut",
+            "required": false,
+            "in": "query",
+            "description": "Filtrer les candidatures par statut",
+            "schema": {
+              "enum": [
+                "envoyee",
+                "relance",
+                "entretien",
+                "refus",
+                "offre"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "recherche",
+            "required": false,
+            "in": "query",
+            "description": "Recherche libre sur l'entreprise ou le poste",
+            "schema": {
+              "example": "acme",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidaturesPaginatedDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Lister les candidatures (pagination, filtrage par statut, recherche)",
+        "tags": [
+          "candidatures"
+        ]
+      }
+    },
+    "/candidatures/{id}": {
+      "get": {
+        "operationId": "CandidaturesController_findOne",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Candidature"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Candidature introuvable"
+          }
+        },
+        "summary": "Consulter le détail d’une candidature",
+        "tags": [
+          "candidatures"
+        ]
+      },
+      "patch": {
+        "operationId": "CandidaturesController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateCandidatureDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Candidature"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Payload invalide"
+          },
+          "404": {
+            "description": "Candidature introuvable"
+          }
+        },
+        "summary": "Mettre à jour une candidature (y compris son statut, historisé automatiquement)",
+        "tags": [
+          "candidatures"
+        ]
+      },
+      "delete": {
+        "operationId": "CandidaturesController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "404": {
+            "description": "Candidature introuvable"
+          }
+        },
+        "summary": "Supprimer une candidature",
+        "tags": [
+          "candidatures"
+        ]
+      }
+    },
+    "/candidatures/{id}/historique": {
+      "get": {
+        "operationId": "CandidaturesController_findHistorique",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StatutHistorique"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Candidature introuvable"
+          }
+        },
+        "summary": "Consulter l’historique chronologique des changements de statut",
+        "tags": [
+          "candidatures"
+        ]
+      }
+    }
+  },
+  "info": {
+    "title": "Suivi de candidatures — API",
+    "description": "API de gestion des candidatures d'emploi : CRUD, historique des changements de statut et publication d'événements Kafka (`application.status.changed`).",
+    "version": "0.1.0",
+    "contact": {}
+  },
+  "tags": [
+    {
+      "name": "candidatures",
+      "description": "Gestion des candidatures et de leur historique de statut"
+    },
+    {
+      "name": "health",
+      "description": "Vérification de l'état de l'API"
+    }
+  ],
+  "servers": [],
+  "components": {
+    "schemas": {
+      "HealthStatusDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "example": "ok",
+            "enum": [
+              "ok",
+              "error"
+            ]
+          },
+          "database": {
+            "type": "string",
+            "example": "up",
+            "enum": [
+              "up",
+              "down"
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "database"
+        ]
+      },
+      "CreateCandidatureDto": {
+        "type": "object",
+        "properties": {
+          "entreprise": {
+            "type": "string",
+            "example": "Acme Corp",
+            "maxLength": 255
+          },
+          "poste": {
+            "type": "string",
+            "example": "Développeur backend",
+            "maxLength": 255
+          },
+          "date": {
+            "type": "string",
+            "example": "2026-12-01",
+            "description": "Date de candidature, au format ISO 8601"
+          },
+          "statut": {
+            "type": "string",
+            "enum": [
+              "envoyee",
+              "relance",
+              "entretien",
+              "refus",
+              "offre"
+            ],
+            "default": "envoyee",
+            "description": "Statut initial de la candidature (par défaut 'envoyee')"
+          },
+          "lien_annonce": {
+            "type": "string",
+            "example": "https://exemple.com/offres/123"
+          },
+          "notes": {
+            "type": "string",
+            "example": "Candidature envoyée via LinkedIn"
+          }
+        },
+        "required": [
+          "entreprise",
+          "poste",
+          "date"
+        ]
+      },
+      "Candidature": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "entreprise": {
+            "type": "string",
+            "example": "Acme Corp"
+          },
+          "poste": {
+            "type": "string",
+            "example": "Développeur backend"
+          },
+          "date": {
+            "type": "string",
+            "example": "2026-12-01"
+          },
+          "statut": {
+            "type": "string",
+            "enum": [
+              "envoyee",
+              "relance",
+              "entretien",
+              "refus",
+              "offre"
+            ],
+            "example": "envoyee"
+          },
+          "lien_annonce": {
+            "type": "string",
+            "example": "https://exemple.com/offres/123",
+            "nullable": true
+          },
+          "notes": {
+            "type": "string",
+            "example": "Candidature envoyée via LinkedIn",
+            "nullable": true
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "entreprise",
+          "poste",
+          "date",
+          "statut",
+          "lien_annonce",
+          "notes",
+          "created_at",
+          "updated_at"
+        ]
+      },
+      "PaginationMetaDto": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "number",
+            "example": 1
+          },
+          "pageSize": {
+            "type": "number",
+            "example": 10
+          },
+          "total": {
+            "type": "number",
+            "example": 42
+          },
+          "totalPages": {
+            "type": "number",
+            "example": 5
+          }
+        },
+        "required": [
+          "page",
+          "pageSize",
+          "total",
+          "totalPages"
+        ]
+      },
+      "CandidaturesPaginatedDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Candidature"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/PaginationMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ]
+      },
+      "StatutHistorique": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "candidature_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "ancien_statut": {
+            "type": "string",
+            "enum": [
+              "envoyee",
+              "relance",
+              "entretien",
+              "refus",
+              "offre"
+            ],
+            "nullable": true,
+            "description": "null pour l'entrée initiale créée avec la candidature"
+          },
+          "nouveau_statut": {
+            "type": "string",
+            "enum": [
+              "envoyee",
+              "relance",
+              "entretien",
+              "refus",
+              "offre"
+            ]
+          },
+          "date_changement": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "candidature_id",
+          "ancien_statut",
+          "nouveau_statut",
+          "date_changement"
+        ]
+      },
+      "UpdateCandidatureDto": {
+        "type": "object",
+        "properties": {
+          "entreprise": {
+            "type": "string",
+            "example": "Acme Corp",
+            "maxLength": 255
+          },
+          "poste": {
+            "type": "string",
+            "example": "Développeur backend",
+            "maxLength": 255
+          },
+          "date": {
+            "type": "string",
+            "example": "2026-12-01",
+            "description": "Date de candidature, au format ISO 8601"
+          },
+          "statut": {
+            "type": "string",
+            "enum": [
+              "envoyee",
+              "relance",
+              "entretien",
+              "refus",
+              "offre"
+            ],
+            "default": "envoyee",
+            "description": "Statut initial de la candidature (par défaut 'envoyee')"
+          },
+          "lien_annonce": {
+            "type": "string",
+            "example": "https://exemple.com/offres/123"
+          },
+          "notes": {
+            "type": "string",
+            "example": "Candidature envoyée via LinkedIn"
+          }
+        }
+      }
+    }
+  }
+}

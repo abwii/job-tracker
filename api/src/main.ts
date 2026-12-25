@@ -1,7 +1,9 @@
 import { ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
+import { SwaggerModule } from '@nestjs/swagger';
 import { AppModule } from './app.module';
+import { buildOpenApiDocument } from './swagger';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
@@ -13,6 +15,8 @@ async function bootstrap() {
       transform: true,
     }),
   );
+
+  SwaggerModule.setup('api/docs', app, buildOpenApiDocument(app));
 
   const configService = app.get(ConfigService);
   const port = configService.get<number>('port') ?? 3000;
