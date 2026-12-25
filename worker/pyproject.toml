@@ -6,11 +6,15 @@ requires-python = ">=3.12"
 dependencies = [
     "pydantic>=2.7,<3",
     "pydantic-settings>=2.3,<3",
+    "confluent-kafka>=2.4,<3",
+    "psycopg[binary]>=3.1,<4",
 ]
 
 [project.optional-dependencies]
 dev = [
     "ruff>=0.5,<1",
+    "pytest>=8.2,<9",
+    "python-dotenv>=1.0,<2",
 ]
 
 [build-system]
@@ -26,3 +30,7 @@ target-version = "py312"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

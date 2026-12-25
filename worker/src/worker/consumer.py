@@ -1,0 +1,83 @@
+from __future__ import annotations
+
+import json
+import logging
+
+from confluent_kafka import Consumer, KafkaException
+from pydantic import ValidationError
+
+from worker.config import Settings
+from worker.db import ensure_schema, get_connection
+from worker.events import StatusChangedEvent
+from worker.processing import traiter_evenement
+
+logger = logging.getLogger("worker")
+
+
+class KafkaStatusChangedConsumer:
+    """Consomme le topic `application.status.changed` avec commit manuel des
+    offsets après traitement réussi : en cas de redémarrage après un crash
+    survenu avant le commit, les derniers messages sont redistribués et
+    retraités, mais `traiter_evenement` garantit qu'ils ne sont pas appliqués
+    deux fois.
+
+    Un message qui ne peut être désérialisé ou validé (JSON invalide, schéma
+    pydantic non respecté) est journalisé puis ignoré (son offset est quand
+    même commité) plutôt qu'envoyé vers une file de messages en échec : choix
+    assumé par simplicité, documenté dans docs/decisions.md.
+    """
+
+    def __init__(self, settings: Settings) -> None:
+        self.settings = settings
+        self._running = False
+        self.consumer = Consumer(
+            {
+                "bootstrap.servers": settings.kafka_brokers,
+                "group.id": settings.kafka_group_id,
+                "auto.offset.reset": "earliest",
+                "enable.auto.commit": False,
+            }
+        )
+
+    def run(self) -> None:
+        self._running = True
+        self.consumer.subscribe([self.settings.kafka_topic_status_changed])
+
+        connection = get_connection(self.settings)
+        ensure_schema(connection)
+
+        try:
+            while self._running:
+                message = self.consumer.poll(timeout=1.0)
+                if message is None:
+                    continue
+
+                if message.error():
+                    raise KafkaException(message.error())
+
+                self._handle_message(connection, message.value())
+                self.consumer.commit(message=message, asynchronous=False)
+        finally:
+            self.consumer.close()
+            connection.close()
+
+    def stop(self) -> None:
+        self._running = False
+
+    def _handle_message(self, connection, raw_value: bytes) -> None:
+        try:
+            payload = json.loads(raw_value)
+            event = StatusChangedEvent.model_validate(payload)
+        except (json.JSONDecodeError, ValidationError) as error:
+            logger.error(
+                "Message Kafka invalide, ignoré",
+                extra={
+                    "context": {
+                        "error": str(error),
+                        "raw_value": raw_value.decode("utf-8", errors="replace"),
+                    }
+                },
+            )
+            return
+
+        traiter_evenement(connection, event)

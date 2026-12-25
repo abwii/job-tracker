@@ -15,3 +15,13 @@ les statistiques calculées par le worker (ticket #12) peuvent être
 légèrement sous-estimées si cet incident survient ; la donnée de
 référence (candidature et son historique de statut en base) n'est
 jamais affectée.
+
+## Message Kafka invalide ignoré sans file de messages en échec (ticket #11)
+
+Si un message reçu sur `application.status.changed` n'est pas du JSON
+valide ou ne respecte pas le schéma attendu (`StatusChangedEvent`), le
+worker le journalise en erreur puis l'ignore (son offset est tout de
+même commité) plutôt que de le router vers une file de messages en
+échec dédiée. Voir ADR-002 dans `docs/decisions.md`. Impact : un tel
+message n'est jamais retraité automatiquement ; sa seule trace est le
+log structuré du worker au moment de la réception.
