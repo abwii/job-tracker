@@ -1,0 +1,31 @@
+from __future__ import annotations
+
+import logging
+
+from worker.config import Settings
+from worker.logging_config import configure_logging
+
+logger = logging.getLogger("worker")
+
+
+def main() -> None:
+    settings = Settings()
+    configure_logging(settings.log_level)
+
+    logger.info(
+        "Worker démarré",
+        extra={
+            "context": {
+                "kafka_brokers": settings.kafka_brokers_list,
+                "kafka_topic": settings.kafka_topic_status_changed,
+                "kafka_group_id": settings.kafka_group_id,
+                "db_host": settings.db_host,
+                "db_port": settings.db_port,
+                "db_database": settings.db_database,
+            }
+        },
+    )
+
+
+if __name__ == "__main__":
+    main()
