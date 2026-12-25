@@ -17,8 +17,13 @@ CREATE TABLE IF NOT EXISTS evenements_traites (
 CREATE TABLE IF NOT EXISTS candidature_etats (
     candidature_id UUID PRIMARY KEY,
     statut_actuel TEXT NOT NULL,
+    date_creation TIMESTAMPTZ,
+    date_premiere_reponse TIMESTAMPTZ,
     mis_a_jour_le TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+ALTER TABLE candidature_etats ADD COLUMN IF NOT EXISTS date_creation TIMESTAMPTZ;
+ALTER TABLE candidature_etats ADD COLUMN IF NOT EXISTS date_premiere_reponse TIMESTAMPTZ;
 """
 
 

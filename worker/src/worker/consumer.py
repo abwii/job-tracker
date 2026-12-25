@@ -10,6 +10,7 @@ from worker.config import Settings
 from worker.db import ensure_schema, get_connection
 from worker.events import StatusChangedEvent
 from worker.processing import traiter_evenement
+from worker.stats import calculer_statistiques
 
 logger = logging.getLogger("worker")
 
@@ -80,4 +81,20 @@ class KafkaStatusChangedConsumer:
             )
             return
 
-        traiter_evenement(connection, event)
+        est_nouveau = traiter_evenement(connection, event)
+
+        if est_nouveau:
+            stats = calculer_statistiques(connection)
+            logger.info(
+                "Statistiques mises à jour",
+                extra={
+                    "context": {
+                        "total_candidatures": stats.total_candidatures,
+                        "candidatures_avec_reponse": stats.candidatures_avec_reponse,
+                        "taux_reponse": stats.taux_reponse,
+                        "delai_moyen_premiere_reponse_jours": (
+                            stats.delai_moyen_premiere_reponse_jours
+                        ),
+                    }
+                },
+            )

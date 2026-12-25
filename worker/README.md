@@ -23,8 +23,9 @@ structurée au démarrage avec le contexte de configuration effectif
 (hors mots de passe), puis se met à consommer le topic
 `application.status.changed` en continu.
 
-Le calcul des statistiques (taux de réponse, délai moyen avant
-première réponse) est implémenté dans un ticket suivant.
+Après chaque nouvel événement traité, le worker recalcule et journalise
+les statistiques courantes (taux de réponse, délai moyen avant
+première réponse).
 
 ## Modèle d'événement
 
@@ -46,6 +47,15 @@ façon idempotente via une table de déduplication par `correlation_id`
 redémarrage du worker n'est jamais réappliqué à l'état dérivé
 (`candidature_etats`).
 
+## Calcul des statistiques
+
+`worker.stats.calculer_statistiques` dérive, à partir de
+`candidature_etats`, le taux de réponse (proportion de candidatures
+dont le statut actuel n'est plus `envoyee`) et le délai moyen, en
+jours, entre la création d'une candidature et sa première transition
+hors de `envoyee`. Les deux valent `None` plutôt que 0 quand ils ne
+sont pas calculables (aucune candidature, ou aucune réponse reçue).
+
 ## Tests
 
 ```bash
@@ -53,10 +63,12 @@ cp .env.test.example .env.test   # base de données dédiée aux tests
 pytest
 ```
 
-Les tests d'idempotence (`tests/test_processing.py`) nécessitent
-PostgreSQL démarré (`docker-compose.yml`, profil `dev`) et une base de
-données de test dédiée, distincte de celle du développement (les
-tests vident les tables du worker à chaque exécution).
+Les tests d'idempotence (`tests/test_processing.py`) et de calcul des
+statistiques (`tests/test_stats.py`, cas nominaux et limites)
+nécessitent PostgreSQL démarré (`docker-compose.yml`, profil `dev`) et
+une base de données de test dédiée, distincte de celle du
+développement (les tests vident les tables du worker à chaque
+exécution).
 
 ## Qualité
 
