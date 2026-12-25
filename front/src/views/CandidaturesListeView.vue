@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import ModaleConfirmation from '@/components/ModaleConfirmation.vue'
 import { LIBELLES_STATUT, STATUTS } from '@/constants/statuts'
-import { listerCandidatures } from '@/services/candidatures'
+import { listerCandidatures, supprimerCandidature } from '@/services/candidatures'
 import type { ApiError } from '@/services/http'
 import type { Candidature, PaginatedResult } from '@/types/candidature'
 import { StatutCandidature } from '@/types/candidature'
@@ -9,6 +11,9 @@ import { formaterDate } from '@/utils/dates'
 
 const TAILLE_PAGE = 10
 const DELAI_DEBOUNCE_MS = 300
+
+const route = useRoute()
+const router = useRouter()
 
 const recherche = ref('')
 const statutSelectionne = ref<StatutCandidature | null>(null)
@@ -20,6 +25,12 @@ const chargementListe = ref(false)
 const erreur = ref<string | null>(null)
 
 let minuteurDebounce: ReturnType<typeof setTimeout> | undefined
+
+const modaleSuppression = ref<InstanceType<typeof ModaleConfirmation> | null>(null)
+const candidatureASupprimer = ref<Candidature | null>(null)
+const suppressionEnCours = ref(false)
+const messageSucces = ref<string | null>(null)
+const erreurSuppression = ref<string | null>(null)
 
 async function chargerListe(): Promise<void> {
   chargementListe.value = true
@@ -83,7 +94,38 @@ function changerPage(nouvellePage: number): void {
   chargerListe()
 }
 
+function demanderSuppression(candidature: Candidature): void {
+  candidatureASupprimer.value = candidature
+  erreurSuppression.value = null
+  modaleSuppression.value?.ouvrir()
+}
+
+async function confirmerSuppression(): Promise<void> {
+  const candidature = candidatureASupprimer.value
+  if (!candidature) return
+
+  suppressionEnCours.value = true
+  erreurSuppression.value = null
+  messageSucces.value = null
+
+  try {
+    await supprimerCandidature(candidature.id)
+    messageSucces.value = `La candidature « ${candidature.entreprise} » a été supprimée.`
+    await Promise.all([chargerListe(), chargerCompteurs()])
+  } catch (e) {
+    erreurSuppression.value = (e as ApiError).message
+  } finally {
+    suppressionEnCours.value = false
+    candidatureASupprimer.value = null
+  }
+}
+
 onMounted(() => {
+  if (route.query.supprimee) {
+    messageSucces.value = 'La candidature a été supprimée.'
+    router.replace({ query: {} })
+  }
+
   chargerListe()
   chargerCompteurs()
 })
@@ -131,6 +173,20 @@ onUnmounted(() => {
     </button>
   </div>
 
+  <div v-if="messageSucces" class="alert alert-success alert-dismissible" role="alert">
+    {{ messageSucces }}
+    <button type="button" class="btn-close" @click="messageSucces = null" aria-label="Fermer"></button>
+  </div>
+  <div v-if="erreurSuppression" class="alert alert-danger alert-dismissible" role="alert">
+    {{ erreurSuppression }}
+    <button
+      type="button"
+      class="btn-close"
+      @click="erreurSuppression = null"
+      aria-label="Fermer"
+    ></button>
+  </div>
+
   <div v-if="erreur" class="alert alert-danger" role="alert">{{ erreur }}</div>
 
   <div v-else-if="chargementListe" class="text-body-secondary">Chargement…</div>
@@ -147,6 +203,7 @@ onUnmounted(() => {
           <th scope="col">Poste</th>
           <th scope="col">Date</th>
           <th scope="col">Statut</th>
+          <th scope="col"></th>
         </tr>
       </thead>
       <tbody>
@@ -160,6 +217,16 @@ onUnmounted(() => {
           <td>{{ formaterDate(candidature.date) }}</td>
           <td>
             <span class="badge text-bg-secondary">{{ LIBELLES_STATUT[candidature.statut] }}</span>
+          </td>
+          <td class="text-end">
+            <button
+              type="button"
+              class="btn btn-outline-danger btn-sm"
+              :disabled="suppressionEnCours"
+              @click="demanderSuppression(candidature)"
+            >
+              Supprimer
+            </button>
           </td>
         </tr>
       </tbody>
@@ -191,4 +258,11 @@ onUnmounted(() => {
       </ul>
     </nav>
   </template>
+
+  <ModaleConfirmation
+    ref="modaleSuppression"
+    titre="Supprimer la candidature"
+    :message="`Voulez-vous vraiment supprimer la candidature « ${candidatureASupprimer?.entreprise ?? ''} » ? Cette action est irréversible.`"
+    @confirmer="confirmerSuppression"
+  />
 </template>
