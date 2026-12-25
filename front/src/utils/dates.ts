@@ -10,3 +10,14 @@ export function formaterDate(dateIso: string): string {
   const [annee, mois, jour] = dateIso.slice(0, 10).split('-')
   return `${jour}/${mois}/${annee}`
 }
+
+/**
+ * Formate un horodatage ISO 8601 complet (avec heure et fuseau, ex. les
+ * entrées de l'historique de statut) dans le fuseau local du navigateur.
+ */
+export function formaterDateHeure(horodatageIso: string): string {
+  return new Date(horodatageIso).toLocaleString('fr-FR', {
+    dateStyle: 'short',
+    timeStyle: 'short',
+  })
+}
