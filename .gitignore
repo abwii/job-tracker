@@ -34,6 +34,14 @@ crash.*.log
 coverage/
 htmlcov/
 
+# Front (Vite/TypeScript)
+*.local
+*.tsbuildinfo
+.eslintcache
+*.timestamp-*.mjs
+/cypress/videos/
+/cypress/screenshots/
+
 # IDE / OS
 .vscode/
 .idea/
