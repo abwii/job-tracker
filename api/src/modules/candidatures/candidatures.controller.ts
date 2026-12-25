@@ -35,6 +35,11 @@ export class CandidaturesController {
     return this.candidaturesService.findOne(id);
   }
 
+  @Get(':id/historique')
+  findHistorique(@Param('id', ParseUUIDPipe) id: string) {
+    return this.candidaturesService.findHistorique(id);
+  }
+
   @Patch(':id')
   update(
     @Param('id', ParseUUIDPipe) id: string,

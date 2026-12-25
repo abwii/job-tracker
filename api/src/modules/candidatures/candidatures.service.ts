@@ -6,6 +6,8 @@ import { CreateCandidatureDto } from './dto/create-candidature.dto';
 import { UpdateCandidatureDto } from './dto/update-candidature.dto';
 import { QueryCandidaturesDto } from './dto/query-candidatures.dto';
 import { StatutCandidature } from './enums/statut-candidature.enum';
+import { StatutHistorique } from './entities/statut-historique.entity';
+import { StatutsHistoriqueService } from './statuts-historique.service';
 
 export interface PaginatedResult<T> {
   data: T[];
@@ -22,14 +24,22 @@ export class CandidaturesService {
   constructor(
     @InjectRepository(Candidature)
     private readonly candidatureRepository: Repository<Candidature>,
+    private readonly statutsHistoriqueService: StatutsHistoriqueService,
   ) {}
 
   async create(dto: CreateCandidatureDto): Promise<Candidature> {
+    const statutInitial = dto.statut ?? StatutCandidature.ENVOYEE;
     const candidature = this.candidatureRepository.create({
       ...dto,
-      statut: dto.statut ?? StatutCandidature.ENVOYEE,
+      statut: statutInitial,
     });
-    return this.candidatureRepository.save(candidature);
+    const saved = await this.candidatureRepository.save(candidature);
+    await this.statutsHistoriqueService.enregistrer(
+      saved.id,
+      null,
+      statutInitial,
+    );
+    return saved;
   }
 
   async findAll(
@@ -80,8 +90,20 @@ export class CandidaturesService {
 
   async update(id: string, dto: UpdateCandidatureDto): Promise<Candidature> {
     const candidature = await this.findOne(id);
+    const ancienStatut = candidature.statut;
+
     Object.assign(candidature, dto);
-    return this.candidatureRepository.save(candidature);
+    const saved = await this.candidatureRepository.save(candidature);
+
+    if (dto.statut && dto.statut !== ancienStatut) {
+      await this.statutsHistoriqueService.enregistrer(
+        id,
+        ancienStatut,
+        dto.statut,
+      );
+    }
+
+    return saved;
   }
 
   async remove(id: string): Promise<void> {
@@ -89,5 +111,10 @@ export class CandidaturesService {
     if (!result.affected) {
       throw new NotFoundException(`Candidature ${id} introuvable`);
     }
+  }
+
+  async findHistorique(id: string): Promise<StatutHistorique[]> {
+    await this.findOne(id);
+    return this.statutsHistoriqueService.findByCandidature(id);
   }
 }
