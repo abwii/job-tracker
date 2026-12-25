@@ -1,14 +1,21 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
+import ModaleConfirmation from '@/components/ModaleConfirmation.vue'
 import { LIBELLES_STATUT, STATUTS } from '@/constants/statuts'
-import { modifierCandidature, obtenirCandidature, obtenirHistorique } from '@/services/candidatures'
+import {
+  modifierCandidature,
+  obtenirCandidature,
+  obtenirHistorique,
+  supprimerCandidature,
+} from '@/services/candidatures'
 import type { ApiError } from '@/services/http'
 import type { Candidature, StatutHistorique } from '@/types/candidature'
 import { StatutCandidature } from '@/types/candidature'
 import { formaterDate, formaterDateHeure } from '@/utils/dates'
 
 const route = useRoute()
+const router = useRouter()
 const id = route.params.id as string
 
 const candidature = ref<Candidature | null>(null)
@@ -19,6 +26,10 @@ const erreur = ref<string | null>(null)
 const nouveauStatut = ref<StatutCandidature | ''>('')
 const changementEnCours = ref(false)
 const erreurChangement = ref<string | null>(null)
+
+const modaleSuppression = ref<InstanceType<typeof ModaleConfirmation> | null>(null)
+const suppressionEnCours = ref(false)
+const erreurSuppression = ref<string | null>(null)
 
 async function charger(): Promise<void> {
   chargement.value = true
@@ -55,6 +66,24 @@ async function changerStatut(): Promise<void> {
   }
 }
 
+function demanderSuppression(): void {
+  erreurSuppression.value = null
+  modaleSuppression.value?.ouvrir()
+}
+
+async function confirmerSuppression(): Promise<void> {
+  suppressionEnCours.value = true
+  erreurSuppression.value = null
+
+  try {
+    await supprimerCandidature(id)
+    router.push({ name: 'candidatures-liste', query: { supprimee: '1' } })
+  } catch (e) {
+    erreurSuppression.value = (e as ApiError).message
+    suppressionEnCours.value = false
+  }
+}
+
 onMounted(charger)
 </script>
 
@@ -69,12 +98,26 @@ onMounted(charger)
         <h1 class="h3 mb-1">{{ candidature.entreprise }}</h1>
         <p class="text-body-secondary mb-0">{{ candidature.poste }}</p>
       </div>
-      <RouterLink
-        class="btn btn-outline-secondary btn-sm"
-        :to="{ name: 'candidature-edition', params: { id } }"
-      >
-        Modifier
-      </RouterLink>
+      <div class="d-flex gap-2">
+        <RouterLink
+          class="btn btn-outline-secondary btn-sm"
+          :to="{ name: 'candidature-edition', params: { id } }"
+        >
+          Modifier
+        </RouterLink>
+        <button
+          type="button"
+          class="btn btn-outline-danger btn-sm"
+          :disabled="suppressionEnCours"
+          @click="demanderSuppression"
+        >
+          Supprimer
+        </button>
+      </div>
+    </div>
+
+    <div v-if="erreurSuppression" class="alert alert-danger" role="alert">
+      {{ erreurSuppression }}
     </div>
 
     <dl class="row">
@@ -135,4 +178,11 @@ onMounted(charger)
       </li>
     </ul>
   </template>
+
+  <ModaleConfirmation
+    ref="modaleSuppression"
+    titre="Supprimer la candidature"
+    message="Voulez-vous vraiment supprimer cette candidature ? Cette action est irréversible."
+    @confirmer="confirmerSuppression"
+  />
 </template>
