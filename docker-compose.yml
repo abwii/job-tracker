@@ -1,0 +1,15 @@
+# Orchestration locale du projet.
+#
+# Deux profils sont prévus :
+#   - dev  : infrastructure seule (PostgreSQL, Kafka) pour développer l'API,
+#            le worker et le front directement en local.
+#   - full : infrastructure + services applicatifs conteneurisés.
+#
+# Les services sont ajoutés au fil de l'implémentation des tickets :
+#   - postgres (profils dev, full) -> ticket infra PostgreSQL/Kafka
+#   - kafka (profils dev, full)    -> ticket infra PostgreSQL/Kafka
+#   - api (profil full)            -> tickets API
+#   - worker (profil full)         -> tickets Worker
+#   - front (profil full)          -> tickets Front
+
+services: {}
