@@ -1,0 +1,8 @@
+{
+  "entreprise": "Entreprise E2E",
+  "poste": "Développeur E2E",
+  "date": "2026-03-01",
+  "statut": "envoyee",
+  "lien_annonce": "https://exemple.com/annonce-e2e",
+  "notes": "Candidature créée par un test Cypress."
+}
