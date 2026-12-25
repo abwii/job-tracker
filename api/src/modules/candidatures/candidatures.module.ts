@@ -5,9 +5,13 @@ import { StatutHistorique } from './entities/statut-historique.entity';
 import { CandidaturesController } from './candidatures.controller';
 import { CandidaturesService } from './candidatures.service';
 import { StatutsHistoriqueService } from './statuts-historique.service';
+import { KafkaModule } from '../../kafka/kafka.module';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Candidature, StatutHistorique])],
+  imports: [
+    TypeOrmModule.forFeature([Candidature, StatutHistorique]),
+    KafkaModule,
+  ],
   controllers: [CandidaturesController],
   providers: [CandidaturesService, StatutsHistoriqueService],
   exports: [CandidaturesService, StatutsHistoriqueService],

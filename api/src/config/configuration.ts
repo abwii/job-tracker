@@ -7,6 +7,10 @@ export interface AppConfig {
     password: string;
     database: string;
   };
+  kafka: {
+    brokers: string[];
+    topicStatusChanged: string;
+  };
 }
 
 export default (): AppConfig => ({
@@ -17,5 +21,10 @@ export default (): AppConfig => ({
     username: process.env.DB_USERNAME ?? 'job_tracker',
     password: process.env.DB_PASSWORD ?? '',
     database: process.env.DB_DATABASE ?? 'job_tracker',
+  },
+  kafka: {
+    brokers: (process.env.KAFKA_BROKERS ?? 'localhost:9092').split(','),
+    topicStatusChanged:
+      process.env.KAFKA_TOPIC_STATUS_CHANGED ?? 'application.status.changed',
   },
 });

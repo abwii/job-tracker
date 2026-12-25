@@ -1,5 +1,6 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import { randomUUID } from 'crypto';
 import { Repository } from 'typeorm';
 import { Candidature } from './entities/candidature.entity';
 import { CreateCandidatureDto } from './dto/create-candidature.dto';
@@ -8,6 +9,10 @@ import { QueryCandidaturesDto } from './dto/query-candidatures.dto';
 import { StatutCandidature } from './enums/statut-candidature.enum';
 import { StatutHistorique } from './entities/statut-historique.entity';
 import { StatutsHistoriqueService } from './statuts-historique.service';
+import {
+  STATUS_CHANGED_PRODUCER,
+  StatusChangedProducer,
+} from '../../kafka/status-changed-producer.interface';
 
 export interface PaginatedResult<T> {
   data: T[];
@@ -25,6 +30,8 @@ export class CandidaturesService {
     @InjectRepository(Candidature)
     private readonly candidatureRepository: Repository<Candidature>,
     private readonly statutsHistoriqueService: StatutsHistoriqueService,
+    @Inject(STATUS_CHANGED_PRODUCER)
+    private readonly statusChangedProducer: StatusChangedProducer,
   ) {}
 
   async create(dto: CreateCandidatureDto): Promise<Candidature> {
@@ -39,6 +46,7 @@ export class CandidaturesService {
       null,
       statutInitial,
     );
+    await this.publishStatusChanged(saved.id, null, statutInitial);
     return saved;
   }
 
@@ -101,6 +109,7 @@ export class CandidaturesService {
         ancienStatut,
         dto.statut,
       );
+      await this.publishStatusChanged(id, ancienStatut, dto.statut);
     }
 
     return saved;
@@ -116,5 +125,19 @@ export class CandidaturesService {
   async findHistorique(id: string): Promise<StatutHistorique[]> {
     await this.findOne(id);
     return this.statutsHistoriqueService.findByCandidature(id);
+  }
+
+  private async publishStatusChanged(
+    candidatureId: string,
+    ancienStatut: StatutCandidature | null,
+    nouveauStatut: StatutCandidature,
+  ): Promise<void> {
+    await this.statusChangedProducer.publish({
+      correlationId: randomUUID(),
+      candidatureId,
+      ancienStatut,
+      nouveauStatut,
+      horodatage: new Date().toISOString(),
+    });
   }
 }
