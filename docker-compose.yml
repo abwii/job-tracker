@@ -1,15 +1,78 @@
 # Orchestration locale du projet.
 #
-# Deux profils sont prévus :
+# Deux profils sont utilisés :
 #   - dev  : infrastructure seule (PostgreSQL, Kafka) pour développer l'API,
 #            le worker et le front directement en local.
 #   - full : infrastructure + services applicatifs conteneurisés.
 #
-# Les services sont ajoutés au fil de l'implémentation des tickets :
-#   - postgres (profils dev, full) -> ticket infra PostgreSQL/Kafka
-#   - kafka (profils dev, full)    -> ticket infra PostgreSQL/Kafka
-#   - api (profil full)            -> tickets API
-#   - worker (profil full)         -> tickets Worker
-#   - front (profil full)          -> tickets Front
+# Les services applicatifs (api, worker, front) seront ajoutés au profil
+# "full" au fil des tickets correspondants.
+#
+# Variables attendues : voir .env.example (copier en .env avant de lancer).
 
-services: {}
+services:
+  postgres:
+    image: postgres:16-alpine
+    profiles: ["dev", "full"]
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # Kafka en mode KRaft (broker + controller combinés dans un seul nœud),
+  # sans dépendance à Zookeeper.
+  kafka:
+    image: apache/kafka:${KAFKA_IMAGE_TAG:-3.8.0}
+    profiles: ["dev", "full"]
+    ports:
+      - "${KAFKA_HOST_PORT:-9092}:9092"
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://kafka:19092,CONTROLLER://kafka:19093,PLAINTEXT_HOST://0.0.0.0:9092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:19092,PLAINTEXT_HOST://localhost:${KAFKA_HOST_PORT:-9092}
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:19093
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+      start_period: 20s
+
+  # Création des topics applicatifs au démarrage (conteneur à usage unique).
+  kafka-init:
+    image: apache/kafka:${KAFKA_IMAGE_TAG:-3.8.0}
+    profiles: ["dev", "full"]
+    depends_on:
+      kafka:
+        condition: service_healthy
+    restart: "no"
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 \
+          --create --if-not-exists --topic ${KAFKA_TOPIC_STATUS_CHANGED} \
+          --partitions 1 --replication-factor 1
+
+  # api (profil full)    -> ajouté par les tickets API
+  # worker (profil full) -> ajouté par les tickets Worker
+  # front (profil full)  -> ajouté par les tickets Front
+
+volumes:
+  postgres_data:
