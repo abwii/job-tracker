@@ -1,5 +1,6 @@
 export interface AppConfig {
   port: number;
+  corsOrigin: string;
   database: {
     host: string;
     port: number;
@@ -15,6 +16,7 @@ export interface AppConfig {
 
 export default (): AppConfig => ({
   port: parseInt(process.env.APP_PORT ?? '3000', 10),
+  corsOrigin: process.env.CORS_ORIGIN ?? 'http://localhost:5173',
   database: {
     host: process.env.DB_HOST ?? 'localhost',
     port: parseInt(process.env.DB_PORT ?? '5432', 10),

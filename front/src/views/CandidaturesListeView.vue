@@ -1,8 +1,194 @@
-<script setup lang="ts"></script>
+<script setup lang="ts">
+import { onMounted, onUnmounted, ref } from 'vue'
+import { LIBELLES_STATUT, STATUTS } from '@/constants/statuts'
+import { listerCandidatures } from '@/services/candidatures'
+import type { ApiError } from '@/services/http'
+import type { Candidature, PaginatedResult } from '@/types/candidature'
+import { StatutCandidature } from '@/types/candidature'
+import { formaterDate } from '@/utils/dates'
+
+const TAILLE_PAGE = 10
+const DELAI_DEBOUNCE_MS = 300
+
+const recherche = ref('')
+const statutSelectionne = ref<StatutCandidature | null>(null)
+const page = ref(1)
+
+const resultat = ref<PaginatedResult<Candidature> | null>(null)
+const compteurs = ref<Partial<Record<StatutCandidature | 'total', number>>>({})
+const chargementListe = ref(false)
+const erreur = ref<string | null>(null)
+
+let minuteurDebounce: ReturnType<typeof setTimeout> | undefined
+
+async function chargerListe(): Promise<void> {
+  chargementListe.value = true
+  erreur.value = null
+
+  try {
+    resultat.value = await listerCandidatures({
+      page: page.value,
+      pageSize: TAILLE_PAGE,
+      statut: statutSelectionne.value ?? undefined,
+      recherche: recherche.value || undefined,
+    })
+  } catch (e) {
+    erreur.value = (e as ApiError).message
+  } finally {
+    chargementListe.value = false
+  }
+}
+
+async function chargerCompteurs(): Promise<void> {
+  const parametresCommuns = { recherche: recherche.value || undefined, pageSize: 1 }
+
+  try {
+    const [total, ...parStatut] = await Promise.all([
+      listerCandidatures(parametresCommuns),
+      ...STATUTS.map((statut) => listerCandidatures({ ...parametresCommuns, statut })),
+    ])
+
+    const nouveauxCompteurs: Partial<Record<StatutCandidature | 'total', number>> = {
+      total: total.meta.total,
+    }
+    STATUTS.forEach((statut, index) => {
+      nouveauxCompteurs[statut] = parStatut[index]!.meta.total
+    })
+    compteurs.value = nouveauxCompteurs
+  } catch {
+    // Les compteurs sont une aide secondaire : une erreur ici n'empêche pas
+    // la liste elle-même de s'afficher. Ils restent affichés comme « … ».
+  }
+}
+
+function surRecherche(valeur: string): void {
+  recherche.value = valeur
+  page.value = 1
+
+  if (minuteurDebounce) clearTimeout(minuteurDebounce)
+  minuteurDebounce = setTimeout(() => {
+    chargerListe()
+    chargerCompteurs()
+  }, DELAI_DEBOUNCE_MS)
+}
+
+function selectionnerStatut(statut: StatutCandidature | null): void {
+  statutSelectionne.value = statut
+  page.value = 1
+  chargerListe()
+}
+
+function changerPage(nouvellePage: number): void {
+  page.value = nouvellePage
+  chargerListe()
+}
+
+onMounted(() => {
+  chargerListe()
+  chargerCompteurs()
+})
+
+onUnmounted(() => {
+  if (minuteurDebounce) clearTimeout(minuteurDebounce)
+})
+</script>
 
 <template>
   <h1 class="h3 mb-3">Candidatures</h1>
-  <p class="text-body-secondary">
-    Liste des candidatures à implémenter (recherche, filtres, compteurs).
-  </p>
+
+  <div class="mb-3 col-md-6">
+    <label for="recherche" class="form-label">Recherche (entreprise ou poste)</label>
+    <input
+      id="recherche"
+      type="search"
+      class="form-control"
+      placeholder="Ex. Acme, Développeur..."
+      :value="recherche"
+      @input="surRecherche(($event.target as HTMLInputElement).value)"
+    />
+  </div>
+
+  <div class="d-flex flex-wrap gap-2 mb-4" role="group" aria-label="Filtrer par statut">
+    <button
+      type="button"
+      class="btn btn-sm"
+      :class="statutSelectionne === null ? 'btn-primary' : 'btn-outline-primary'"
+      @click="selectionnerStatut(null)"
+    >
+      Toutes
+      <span class="badge text-bg-light ms-1">{{ compteurs.total ?? '…' }}</span>
+    </button>
+    <button
+      v-for="statut in STATUTS"
+      :key="statut"
+      type="button"
+      class="btn btn-sm"
+      :class="statutSelectionne === statut ? 'btn-primary' : 'btn-outline-primary'"
+      @click="selectionnerStatut(statut)"
+    >
+      {{ LIBELLES_STATUT[statut] }}
+      <span class="badge text-bg-light ms-1">{{ compteurs[statut] ?? '…' }}</span>
+    </button>
+  </div>
+
+  <div v-if="erreur" class="alert alert-danger" role="alert">{{ erreur }}</div>
+
+  <div v-else-if="chargementListe" class="text-body-secondary">Chargement…</div>
+
+  <template v-else-if="resultat">
+    <p v-if="resultat.data.length === 0" class="text-body-secondary">
+      Aucune candidature ne correspond à ces critères.
+    </p>
+
+    <table v-else class="table table-hover align-middle">
+      <thead>
+        <tr>
+          <th scope="col">Entreprise</th>
+          <th scope="col">Poste</th>
+          <th scope="col">Date</th>
+          <th scope="col">Statut</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr v-for="candidature in resultat.data" :key="candidature.id">
+          <td>
+            <RouterLink :to="{ name: 'candidature-detail', params: { id: candidature.id } }">
+              {{ candidature.entreprise }}
+            </RouterLink>
+          </td>
+          <td>{{ candidature.poste }}</td>
+          <td>{{ formaterDate(candidature.date) }}</td>
+          <td>
+            <span class="badge text-bg-secondary">{{ LIBELLES_STATUT[candidature.statut] }}</span>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+
+    <nav v-if="resultat.meta.totalPages > 1" aria-label="Pagination des candidatures">
+      <ul class="pagination">
+        <li class="page-item" :class="{ disabled: resultat.meta.page <= 1 }">
+          <button class="page-link" type="button" @click="changerPage(resultat.meta.page - 1)">
+            Précédent
+          </button>
+        </li>
+        <li
+          v-for="p in resultat.meta.totalPages"
+          :key="p"
+          class="page-item"
+          :class="{ active: p === resultat.meta.page }"
+        >
+          <button class="page-link" type="button" @click="changerPage(p)">{{ p }}</button>
+        </li>
+        <li
+          class="page-item"
+          :class="{ disabled: resultat.meta.page >= resultat.meta.totalPages }"
+        >
+          <button class="page-link" type="button" @click="changerPage(resultat.meta.page + 1)">
+            Suivant
+          </button>
+        </li>
+      </ul>
+    </nav>
+  </template>
 </template>
