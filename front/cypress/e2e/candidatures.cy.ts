@@ -1,0 +1,141 @@
+import type { CandidaturePayload } from '../support/commands'
+
+function nomEntrepriseUnique(suffixe: string): string {
+  return `E2E ${Date.now()}-${Math.floor(Math.random() * 100000)} ${suffixe}`
+}
+
+function remplirDate(selecteur: string, valeur: string): void {
+  cy.get(selecteur).invoke('val', valeur).trigger('input').trigger('change')
+}
+
+describe('Parcours candidatures', () => {
+  let candidaturesCreees: string[] = []
+
+  afterEach(() => {
+    candidaturesCreees.forEach((id) => cy.supprimerCandidatureViaApi(id))
+    candidaturesCreees = []
+  })
+
+  it('permet de créer une candidature depuis le formulaire', () => {
+    cy.fixture<CandidaturePayload>('candidature').then((base) => {
+      const entreprise = nomEntrepriseUnique('Création')
+
+      cy.visit('/candidatures/nouvelle')
+      cy.get('#entreprise').type(entreprise)
+      cy.get('#poste').type(base.poste)
+      remplirDate('#date', base.date)
+      cy.get('#statut').select(base.statut)
+      cy.get('#lien_annonce').type(base.lien_annonce as string)
+      cy.get('#notes').type(base.notes as string)
+      cy.get('button[type="submit"]').click()
+
+      cy.url()
+        .should('match', /\/candidatures\/[0-9a-f-]+$/)
+        .then((url) => {
+          candidaturesCreees.push(url.split('/candidatures/')[1] as string)
+        })
+
+      cy.get('h1').should('contain', entreprise)
+      cy.contains(base.poste).should('be.visible')
+      cy.contains('Envoyée').should('be.visible')
+    })
+  })
+
+  it('permet de filtrer les candidatures par statut', () => {
+    cy.fixture<CandidaturePayload>('candidature').then((base) => {
+      const entrepriseEnvoyee = nomEntrepriseUnique('FiltreEnvoyee')
+      const entrepriseEntretien = nomEntrepriseUnique('FiltreEntretien')
+
+      cy.creerCandidatureViaApi({ ...base, entreprise: entrepriseEnvoyee, statut: 'envoyee' })
+        .its('id')
+        .then((id) => candidaturesCreees.push(id))
+      cy.creerCandidatureViaApi({ ...base, entreprise: entrepriseEntretien, statut: 'entretien' })
+        .its('id')
+        .then((id) => candidaturesCreees.push(id))
+
+      cy.visit('/')
+      cy.contains('td', entrepriseEnvoyee).should('be.visible')
+      cy.contains('td', entrepriseEntretien).should('be.visible')
+
+      cy.contains('button', 'Entretien').click()
+
+      cy.contains('td', entrepriseEntretien).should('be.visible')
+      cy.contains('td', entrepriseEnvoyee).should('not.exist')
+    })
+  })
+
+  it("affiche le détail d'une candidature avec son historique de statut", () => {
+    cy.fixture<CandidaturePayload>('candidature').then((base) => {
+      const entreprise = nomEntrepriseUnique('Detail')
+
+      cy.creerCandidatureViaApi({ ...base, entreprise, statut: 'envoyee' }).then(
+        (candidature) => {
+          candidaturesCreees.push(candidature.id)
+          cy.modifierCandidatureViaApi(candidature.id, { statut: 'relance' })
+
+          cy.visit(`/candidatures/${candidature.id}`)
+
+          cy.get('h1').should('contain', entreprise)
+          cy.contains(base.poste).should('be.visible')
+          cy.get('dd .badge').should('contain', 'Relance')
+
+          cy.get('.list-group-item').should('have.length', 2)
+          cy.get('.list-group-item').eq(0).should('contain', 'Envoyée')
+          cy.get('.list-group-item').eq(1).should('contain', 'Envoyée').and('contain', 'Relance')
+        },
+      )
+    })
+  })
+
+  it('permet de changer le statut depuis la page de détail', () => {
+    cy.fixture<CandidaturePayload>('candidature').then((base) => {
+      const entreprise = nomEntrepriseUnique('ChangementStatut')
+
+      cy.creerCandidatureViaApi({ ...base, entreprise, statut: 'envoyee' }).then(
+        (candidature) => {
+          candidaturesCreees.push(candidature.id)
+
+          cy.visit(`/candidatures/${candidature.id}`)
+          cy.get('.list-group-item').should('have.length', 1)
+
+          cy.get('form.row select').select('entretien')
+          cy.get('form.row button[type="submit"]').click()
+
+          cy.get('dd .badge').should('contain', 'Entretien')
+          cy.get('.list-group-item').should('have.length', 2)
+          cy.get('.list-group-item')
+            .eq(1)
+            .should('contain', 'Envoyée')
+            .and('contain', 'Entretien')
+        },
+      )
+    })
+  })
+
+  it('permet de supprimer une candidature après confirmation', () => {
+    cy.fixture<CandidaturePayload>('candidature').then((base) => {
+      const entreprise = nomEntrepriseUnique('Suppression')
+
+      cy.creerCandidatureViaApi({ ...base, entreprise }).then(() => {
+        cy.visit('/')
+        cy.contains('tr', entreprise).find('button.btn-outline-danger').click()
+
+        cy.get('.modal').should('have.class', 'show')
+        // Bootstrap keeps the modal's hide transition locked for ~300ms
+        // after it finishes showing; wait it out before dismissing.
+        cy.wait(400)
+        cy.get('.modal.show .btn-secondary').click()
+        cy.get('.modal').should('not.have.class', 'show')
+        cy.contains('tr', entreprise).should('exist')
+
+        cy.contains('tr', entreprise).find('button.btn-outline-danger').click()
+        cy.get('.modal.show').should('exist')
+        cy.wait(400)
+        cy.get('.modal.show .btn-danger').click()
+
+        cy.contains(`La candidature « ${entreprise} » a été supprimée.`).should('be.visible')
+        cy.contains('tr', entreprise).should('not.exist')
+      })
+    })
+  })
+})

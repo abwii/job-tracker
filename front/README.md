@@ -38,3 +38,32 @@ historique) consommées par les vues.
 npm run lint     # ESLint + Oxlint
 npm run build    # vérification TypeScript + build de production
 ```
+
+## Tests E2E (Cypress)
+
+Les parcours principaux (création, filtrage par statut, consultation du
+détail, changement de statut, suppression avec confirmation) sont
+couverts par des tests Cypress dans `cypress/e2e/candidatures.cy.ts`.
+Chaque test crée ses propres données via l'API (jeux de données isolés,
+noms uniques) et les nettoie en fin de test, sans dépendre de l'état de
+la base de développement.
+
+Prérequis : l'API et le front doivent tourner, avec Postgres/Kafka
+lancés via `docker-compose` :
+
+```bash
+docker compose --profile dev up -d   # Postgres + Kafka
+# dans api/ : npm run migration:run && npm run start:dev
+# dans front/ : npm run dev
+```
+
+Puis, dans `front/` :
+
+```bash
+npm run test:e2e      # exécution headless (CI)
+npm run cypress:open  # mode interactif
+```
+
+Variables d'environnement optionnelles : `CYPRESS_BASE_URL` (défaut
+`http://localhost:5173`) et `CYPRESS_API_URL` (défaut
+`http://localhost:3000`).
