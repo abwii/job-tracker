@@ -48,10 +48,36 @@ npm run migration:run
 npm run migration:revert
 ```
 
+## Tests
+
+- `npm test` : tests unitaires (services, règles de validation des DTO,
+  producteur Kafka avec `kafkajs` mocké — aucune base de données ni
+  broker réel requis).
+- `npm run test:cov` : tests unitaires avec rapport de couverture (seuil
+  minimal configuré dans `package.json`).
+- `npm run test:e2e` : tests d'intégration des principaux endpoints
+  (CRUD, historique, pagination/filtrage, erreurs de validation).
+  Nécessite PostgreSQL démarré (`docker-compose.yml`, profil `dev`) et
+  une **base de données dédiée aux tests**, distincte de celle du
+  développement (les tests vident les tables à chaque exécution) :
+
+  ```bash
+  # une fois, pour créer et migrer la base de test
+  docker compose exec postgres psql -U job_tracker -d job_tracker \
+    -c "CREATE DATABASE job_tracker_test;"
+  cp .env.test.example .env.test
+  cp .env.example .env               # fournit les identifiants PostgreSQL
+  DB_DATABASE=job_tracker_test npm run migration:run
+
+  npm run test:e2e
+  ```
+
+  Le producteur Kafka est remplacé par un mock dans les tests
+  d'intégration : aucun broker Kafka réel n'est nécessaire pour les
+  exécuter.
+
 ## Scripts utiles
 
 - `npm run start:dev` : démarrage en mode watch
 - `npm run lint` : ESLint
 - `npm run format` : Prettier
-- `npm test` / `npm run test:e2e` : tests Jest (voir le ticket dédié
-  pour la suite complète)
