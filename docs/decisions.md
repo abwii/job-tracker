@@ -135,5 +135,54 @@ duplication constatée.
   message invalide reste visible dans les logs structurés du worker,
   mais n'est jamais retraité automatiquement.
 
-Les décisions suivantes seront ajoutées au fil des tickets (formule du
-taux de réponse, choix d'hébergement, etc.).
+## ADR-003 : formule du taux de réponse et du délai moyen
+
+**Date** : 2026-12-25
+**Ticket** : #12
+
+### Contexte
+
+Le worker doit calculer deux statistiques à partir des événements
+`application.status.changed` : un taux de réponse et un délai moyen
+avant première réponse. Le statut `envoyee` représente l'état initial
+d'une candidature (aucun retour de l'entreprise) ; tous les autres
+statuts (`relance`, `entretien`, `refus`, `offre`) représentent une
+situation où la candidature a progressé au-delà de ce point de départ.
+
+### Décision
+
+- **Taux de réponse** : proportion de candidatures dont le statut
+  *actuel* n'est plus `envoyee`, sur l'ensemble des candidatures
+  connues. Calculé sur l'état courant (`candidature_etats`), pas sur
+  un comptage d'événements — une candidature qui est passée par
+  plusieurs statuts ne compte qu'une fois.
+- **Délai moyen avant première réponse** : moyenne, en jours, du délai
+  entre la date de création d'une candidature et sa première
+  transition hors de `envoyee`, pour les seules candidatures ayant
+  connu une telle transition. Une candidature créée directement avec
+  un statut autre que `envoyee` compte dans le taux de réponse, mais
+  n'a pas de délai calculable (pas de transition observée).
+- Les deux statistiques valent `None` (pas 0) quand elles ne sont pas
+  calculables (aucune candidature pour le taux, aucune réponse reçue
+  pour le délai), afin de ne pas laisser croire à un taux ou un délai
+  réellement nul.
+
+Vérifié par test (`worker/tests/test_stats.py`) sur des cas nominaux
+(plusieurs candidatures, délais différents) et limites (aucune
+candidature, aucune réponse, candidature créée directement avec un
+statut de réponse).
+
+### Alternatives envisagées
+
+- Compter les transitions plutôt que l'état courant pour le taux de
+  réponse (écarté : une candidature avec plusieurs changements de
+  statut serait comptée plusieurs fois, biaisant le taux à la hausse).
+
+### Conséquences
+
+- Le taux de réponse et le délai moyen sont recalculés par simple
+  lecture de `candidature_etats` : aucun recalcul ne nécessite de
+  rejouer l'historique complet des événements.
+
+Les décisions suivantes seront ajoutées au fil des tickets (choix
+d'hébergement, etc.).
