@@ -3,6 +3,7 @@ from __future__ import annotations
 import logging
 
 from worker.config import Settings
+from worker.consumer import KafkaStatusChangedConsumer
 from worker.logging_config import configure_logging
 
 logger = logging.getLogger("worker")
@@ -25,6 +26,13 @@ def main() -> None:
             }
         },
     )
+
+    consumer = KafkaStatusChangedConsumer(settings)
+    try:
+        consumer.run()
+    except KeyboardInterrupt:
+        logger.info("Arrêt du worker demandé")
+        consumer.stop()
 
 
 if __name__ == "__main__":

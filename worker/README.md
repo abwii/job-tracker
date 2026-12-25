@@ -20,10 +20,11 @@ python -m worker.main
 Le worker lit sa configuration (Kafka, PostgreSQL, niveau de log)
 depuis les variables d'environnement, et journalise une ligne JSON
 structurée au démarrage avec le contexte de configuration effectif
-(hors mots de passe).
+(hors mots de passe), puis se met à consommer le topic
+`application.status.changed` en continu.
 
-La consommation effective des événements Kafka et le calcul des
-statistiques sont implémentés dans les tickets suivants.
+Le calcul des statistiques (taux de réponse, délai moyen avant
+première réponse) est implémenté dans un ticket suivant.
 
 ## Modèle d'événement
 
@@ -32,11 +33,34 @@ sur le topic `application.status.changed`, avec le même schéma que
 celui publié par l'API (`api/src/kafka/status-changed-event.interface.ts`) :
 `correlationId`, `candidatureId`, `ancienStatut`, `nouveauStatut`,
 `horodatage`. Un payload invalide (statut hors enum, champ manquant,
-horodatage malformé) est rejeté par pydantic avec un message détaillé.
+horodatage malformé) est journalisé et ignoré (voir
+`docs/issues/README.md`) plutôt que de bloquer la consommation.
+
+## Consommation idempotente
+
+`worker.consumer.KafkaStatusChangedConsumer` consomme avec commit
+manuel des offsets, après traitement réussi de chaque message.
+`worker.processing.traiter_evenement` applique chaque événement de
+façon idempotente via une table de déduplication par `correlation_id`
+(voir ADR-002 dans `docs/decisions.md`) : un événement rejoué après un
+redémarrage du worker n'est jamais réappliqué à l'état dérivé
+(`candidature_etats`).
+
+## Tests
+
+```bash
+cp .env.test.example .env.test   # base de données dédiée aux tests
+pytest
+```
+
+Les tests d'idempotence (`tests/test_processing.py`) nécessitent
+PostgreSQL démarré (`docker-compose.yml`, profil `dev`) et une base de
+données de test dédiée, distincte de celle du développement (les
+tests vident les tables du worker à chaque exécution).
 
 ## Qualité
 
 ```bash
-ruff check src
-ruff format src
+ruff check src tests
+ruff format src tests
 ```
