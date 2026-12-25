@@ -2,6 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { INestApplication } from '@nestjs/common';
 import * as request from 'supertest';
 import { AppModule } from './../src/app.module';
+import { STATUS_CHANGED_PRODUCER } from '../src/kafka/status-changed-producer.interface';
 
 describe('HealthController (e2e)', () => {
   let app: INestApplication;
@@ -9,7 +10,10 @@ describe('HealthController (e2e)', () => {
   beforeEach(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
-    }).compile();
+    })
+      .overrideProvider(STATUS_CHANGED_PRODUCER)
+      .useValue({ publish: jest.fn().mockResolvedValue(undefined) })
+      .compile();
 
     app = moduleFixture.createNestApplication();
     await app.init();
