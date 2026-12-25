@@ -19,6 +19,7 @@ class Settings(BaseSettings):
     db_database: str = Field(default="job_tracker")
 
     log_level: str = Field(default="INFO")
+    metrics_port: int = Field(default=9100)
 
     @property
     def kafka_brokers_list(self) -> list[str]:

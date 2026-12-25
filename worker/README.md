@@ -56,6 +56,18 @@ jours, entre la création d'une candidature et sa première transition
 hors de `envoyee`. Les deux valent `None` plutôt que 0 quand ils ne
 sont pas calculables (aucune candidature, ou aucune réponse reçue).
 
+## Métriques Prometheus
+
+Le worker expose `GET /metrics` (port `METRICS_PORT`, 9100 par défaut)
+dès son démarrage :
+
+- `worker_messages_consommes_total` : messages appliqués avec succès.
+- `worker_messages_dupliques_total` : messages ignorés par idempotence.
+- `worker_erreurs_deserialisation_total` : messages invalides ignorés.
+- `worker_taux_reponse` / `worker_delai_moyen_premiere_reponse_jours` :
+  statistiques courantes, mises à jour après chaque nouvel événement
+  (`NaN` tant qu'elles ne sont pas calculables, plutôt que 0).
+
 ## Tests
 
 ```bash
@@ -63,12 +75,17 @@ cp .env.test.example .env.test   # base de données dédiée aux tests
 pytest
 ```
 
-Les tests d'idempotence (`tests/test_processing.py`) et de calcul des
+`pytest` exécute aussi la couverture de code avec un seuil minimal
+(configuré dans `pyproject.toml`, `--cov-fail-under`). Les tests
+d'idempotence (`tests/test_processing.py`) et de calcul des
 statistiques (`tests/test_stats.py`, cas nominaux et limites)
 nécessitent PostgreSQL démarré (`docker-compose.yml`, profil `dev`) et
 une base de données de test dédiée, distincte de celle du
 développement (les tests vident les tables du worker à chaque
-exécution).
+exécution). Les tests de validation pydantic (`tests/test_events.py`),
+de l'endpoint `/metrics` (`tests/test_metrics.py`) et du formatage des
+logs (`tests/test_logging_config.py`) n'ont besoin d'aucune
+infrastructure externe.
 
 ## Qualité
 

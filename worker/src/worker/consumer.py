@@ -9,6 +9,12 @@ from pydantic import ValidationError
 from worker.config import Settings
 from worker.db import ensure_schema, get_connection
 from worker.events import StatusChangedEvent
+from worker.metrics import (
+    erreurs_deserialisation_total,
+    messages_consommes_total,
+    messages_dupliques_total,
+    mettre_a_jour_statistiques,
+)
 from worker.processing import traiter_evenement
 from worker.stats import calculer_statistiques
 
@@ -70,6 +76,7 @@ class KafkaStatusChangedConsumer:
             payload = json.loads(raw_value)
             event = StatusChangedEvent.model_validate(payload)
         except (json.JSONDecodeError, ValidationError) as error:
+            erreurs_deserialisation_total.inc()
             logger.error(
                 "Message Kafka invalide, ignoré",
                 extra={
@@ -84,7 +91,9 @@ class KafkaStatusChangedConsumer:
         est_nouveau = traiter_evenement(connection, event)
 
         if est_nouveau:
+            messages_consommes_total.inc()
             stats = calculer_statistiques(connection)
+            mettre_a_jour_statistiques(stats)
             logger.info(
                 "Statistiques mises à jour",
                 extra={
@@ -98,3 +107,5 @@ class KafkaStatusChangedConsumer:
                     }
                 },
             )
+        else:
+            messages_dupliques_total.inc()

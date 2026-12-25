@@ -5,6 +5,7 @@ import logging
 from worker.config import Settings
 from worker.consumer import KafkaStatusChangedConsumer
 from worker.logging_config import configure_logging
+from worker.metrics import demarrer_serveur_metrics
 
 logger = logging.getLogger("worker")
 
@@ -26,6 +27,9 @@ def main() -> None:
             }
         },
     )
+
+    demarrer_serveur_metrics(settings.metrics_port)
+    logger.info("Serveur de métriques démarré", extra={"context": {"port": settings.metrics_port}})
 
     consumer = KafkaStatusChangedConsumer(settings)
     try:
