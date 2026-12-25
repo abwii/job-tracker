@@ -20,6 +20,23 @@ L'API démarre sur le port `APP_PORT` (3000 par défaut) et expose un
 endpoint de santé sur `GET /health`, qui vérifie la connexion à la
 base de données.
 
+## Documentation OpenAPI
+
+La documentation interactive est servie sur `GET /api/docs` (et son
+JSON brut sur `GET /api/docs-json`) une fois l'API démarrée.
+
+Le schéma est aussi exporté en fichier statique versionné
+(`api/openapi.json`), à régénérer après toute modification des
+contrôleurs ou DTO :
+
+```bash
+npm run docs:generate
+```
+
+Ce script démarre l'application Nest complète (mêmes prérequis que
+`npm run start:dev` : PostgreSQL et Kafka accessibles) pour inspecter
+ses routes, puis l'arrête.
+
 ## Migrations
 
 Les migrations TypeORM sont reproductibles et versionnées dans

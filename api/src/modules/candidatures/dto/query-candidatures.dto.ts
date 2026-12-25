@@ -1,14 +1,17 @@
+import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { IsEnum, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
 import { StatutCandidature } from '../enums/statut-candidature.enum';
 
 export class QueryCandidaturesDto {
+  @ApiPropertyOptional({ default: 1, minimum: 1, example: 1 })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(1)
   page?: number = 1;
 
+  @ApiPropertyOptional({ default: 10, minimum: 1, maximum: 100, example: 10 })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
@@ -16,10 +19,18 @@ export class QueryCandidaturesDto {
   @Max(100)
   pageSize?: number = 10;
 
+  @ApiPropertyOptional({
+    enum: StatutCandidature,
+    description: 'Filtrer les candidatures par statut',
+  })
   @IsOptional()
   @IsEnum(StatutCandidature)
   statut?: StatutCandidature;
 
+  @ApiPropertyOptional({
+    example: 'acme',
+    description: "Recherche libre sur l'entreprise ou le poste",
+  })
   @IsOptional()
   @IsString()
   recherche?: string;
