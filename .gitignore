@@ -1,0 +1,38 @@
+# Node
+node_modules/
+dist/
+build/
+*.log
+npm-debug.log*
+.npm/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+
+# Environnement
+.env
+.env.*
+!.env.example
+
+# Terraform
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+crash.log
+crash.*.log
+
+# Couverture de tests
+coverage/
+htmlcov/
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
