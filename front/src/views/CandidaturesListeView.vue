@@ -32,6 +32,12 @@ const suppressionEnCours = ref(false)
 const messageSucces = ref<string | null>(null)
 const erreurSuppression = ref<string | null>(null)
 
+const elementRecherche = ref<HTMLInputElement | null>(null)
+
+function focaliserRecherche(): void {
+  elementRecherche.value?.focus()
+}
+
 async function chargerListe(): Promise<void> {
   chargementListe.value = true
   erreur.value = null
@@ -128,9 +134,12 @@ onMounted(() => {
 
   chargerListe()
   chargerCompteurs()
+
+  window.addEventListener('focus-recherche', focaliserRecherche)
 })
 
 onUnmounted(() => {
+  window.removeEventListener('focus-recherche', focaliserRecherche)
   if (minuteurDebounce) clearTimeout(minuteurDebounce)
 })
 </script>
@@ -142,6 +151,7 @@ onUnmounted(() => {
     <label for="recherche" class="form-label">Recherche (entreprise ou poste)</label>
     <input
       id="recherche"
+      ref="elementRecherche"
       type="search"
       class="form-control"
       placeholder="Ex. Acme, Développeur..."
