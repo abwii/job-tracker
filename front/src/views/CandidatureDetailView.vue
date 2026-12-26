@@ -139,6 +139,18 @@ onMounted(charger)
 
       <dt class="col-sm-3">Notes</dt>
       <dd class="col-sm-9" style="white-space: pre-wrap">{{ candidature.notes || '—' }}</dd>
+
+      <dt class="col-sm-3">Tags</dt>
+      <dd class="col-sm-9">
+        <span v-if="candidature.tags.length === 0" class="text-body-secondary">—</span>
+        <span
+          v-for="tag in candidature.tags"
+          :key="tag"
+          class="badge text-bg-info text-dark me-1"
+        >
+          {{ tag }}
+        </span>
+      </dd>
     </dl>
 
     <h2 class="h5 mt-4">Changer de statut</h2>

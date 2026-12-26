@@ -25,8 +25,28 @@ describe('CreateCandidatureDto (validation)', () => {
       statut: 'entretien',
       lien_annonce: 'https://exemple.com/offres/123',
       notes: 'Candidature envoyée via LinkedIn',
+      tags: ['remote', 'prioritaire'],
     });
     expect(errors).toHaveLength(0);
+  });
+
+  it('rejette un tag qui n’est pas une chaîne', async () => {
+    const errors = await validerPayload({ ...payloadValide, tags: ['ok', 42] });
+    const erreur = errors.find((e) => e.property === 'tags');
+
+    expect(erreur).toBeDefined();
+    expect(erreur?.constraints).toHaveProperty('isString');
+  });
+
+  it('rejette plus de 20 tags', async () => {
+    const errors = await validerPayload({
+      ...payloadValide,
+      tags: Array.from({ length: 21 }, (_, i) => `tag-${i}`),
+    });
+    const erreur = errors.find((e) => e.property === 'tags');
+
+    expect(erreur).toBeDefined();
+    expect(erreur?.constraints).toHaveProperty('arrayMaxSize');
   });
 
   it('signale les champs requis manquants', async () => {

@@ -18,6 +18,7 @@ const DELAI_DEBOUNCE_MS = 300
 const { notifierSucces, notifierErreur } = useToasts()
 
 const recherche = ref('')
+const tagFiltre = ref('')
 const statutSelectionne = ref<StatutCandidature | null>(null)
 const page = ref(1)
 
@@ -49,6 +50,7 @@ async function chargerListe(): Promise<void> {
       pageSize: TAILLE_PAGE,
       statut: statutSelectionne.value ?? undefined,
       recherche: recherche.value || undefined,
+      tag: tagFiltre.value || undefined,
     })
   } catch (e) {
     erreur.value = (e as ApiError).message
@@ -58,7 +60,11 @@ async function chargerListe(): Promise<void> {
 }
 
 async function chargerCompteurs(): Promise<void> {
-  const parametresCommuns = { recherche: recherche.value || undefined, pageSize: 1 }
+  const parametresCommuns = {
+    recherche: recherche.value || undefined,
+    tag: tagFiltre.value || undefined,
+    pageSize: 1,
+  }
 
   try {
     const [total, ...parStatut] = await Promise.all([
@@ -81,6 +87,17 @@ async function chargerCompteurs(): Promise<void> {
 
 function surRecherche(valeur: string): void {
   recherche.value = valeur
+  page.value = 1
+
+  if (minuteurDebounce) clearTimeout(minuteurDebounce)
+  minuteurDebounce = setTimeout(() => {
+    chargerListe()
+    chargerCompteurs()
+  }, DELAI_DEBOUNCE_MS)
+}
+
+function surTagFiltre(valeur: string): void {
+  tagFiltre.value = valeur
   page.value = 1
 
   if (minuteurDebounce) clearTimeout(minuteurDebounce)
@@ -210,16 +227,30 @@ onUnmounted(() => {
     <button type="button" class="btn-close" @click="erreurExport = null" aria-label="Fermer"></button>
   </div>
 
-  <div class="mb-3 col-md-6">
-    <label for="recherche" class="form-label">Recherche (entreprise ou poste)</label>
-    <input
-      id="recherche"
-      type="search"
-      class="form-control"
-      placeholder="Ex. Acme, Développeur..."
-      :value="recherche"
-      @input="surRecherche(($event.target as HTMLInputElement).value)"
-    />
+  <div class="row">
+    <div class="mb-3 col-md-6">
+      <label for="recherche" class="form-label">Recherche (entreprise ou poste)</label>
+      <input
+        id="recherche"
+        type="search"
+        class="form-control"
+        placeholder="Ex. Acme, Développeur..."
+        :value="recherche"
+        @input="surRecherche(($event.target as HTMLInputElement).value)"
+      />
+    </div>
+
+    <div class="mb-3 col-md-6">
+      <label for="tag-filtre" class="form-label">Filtrer par tag</label>
+      <input
+        id="tag-filtre"
+        type="search"
+        class="form-control"
+        placeholder="Ex. remote"
+        :value="tagFiltre"
+        @input="surTagFiltre(($event.target as HTMLInputElement).value)"
+      />
+    </div>
   </div>
 
   <div class="d-flex flex-wrap gap-2 mb-4" role="group" aria-label="Filtrer par statut">
@@ -266,6 +297,7 @@ onUnmounted(() => {
           <th scope="col">Poste</th>
           <th scope="col">Date</th>
           <th scope="col">Statut</th>
+          <th scope="col">Tags</th>
           <th scope="col"></th>
         </tr>
       </thead>
@@ -286,6 +318,15 @@ onUnmounted(() => {
               :title="`Sans réponse depuis ${joursEcoulesDepuis(candidature.date)} jours`"
             >
               ⏳ {{ joursEcoulesDepuis(candidature.date) }} j
+            </span>
+          </td>
+          <td>
+            <span
+              v-for="tag in candidature.tags"
+              :key="tag"
+              class="badge text-bg-info text-dark me-1"
+            >
+              {{ tag }}
             </span>
           </td>
           <td class="text-end">
