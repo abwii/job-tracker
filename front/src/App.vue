@@ -13,6 +13,7 @@
         <RouterLink class="nav-link" :to="{ name: 'candidature-creation' }">
           Nouvelle candidature
         </RouterLink>
+        <RouterLink class="nav-link" :to="{ name: 'monitoring' }"> Monitoring </RouterLink>
       </div>
     </div>
   </nav>

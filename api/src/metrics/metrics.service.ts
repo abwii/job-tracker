@@ -44,6 +44,10 @@ export class MetricsService {
     return this.registry.metrics();
   }
 
+  getMetricsAsJson(): ReturnType<Registry['getMetricsAsJSON']> {
+    return this.registry.getMetricsAsJSON();
+  }
+
   get contentType(): string {
     return this.registry.contentType;
   }
