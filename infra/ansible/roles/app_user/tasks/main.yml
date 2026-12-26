@@ -1,0 +1,15 @@
+---
+- name: Créer le groupe applicatif
+  ansible.builtin.group:
+    name: "{{ app_group }}"
+    state: present
+
+- name: Créer l'utilisateur applicatif dédié
+  ansible.builtin.user:
+    name: "{{ app_user }}"
+    group: "{{ app_group }}"
+    home: "{{ app_home }}"
+    shell: /usr/sbin/nologin
+    create_home: true
+    system: true
+    state: present

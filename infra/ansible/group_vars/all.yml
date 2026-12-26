@@ -1,0 +1,37 @@
+---
+# Variables communes à tous les hôtes. À surcharger par environnement
+# dans inventories/<env>/group_vars/all.yml si besoin.
+
+# Utilisateur applicatif dédié, propriétaire des répertoires de
+# données et membre du groupe docker.
+app_user: job-tracker
+app_group: job-tracker
+app_home: /home/job-tracker
+
+# Répertoires de données persistantes, créés sous cette racine.
+app_data_root: /opt/job-tracker
+app_data_dirs:
+  - postgres
+  - kafka
+  - logs
+
+# Paquets CLI de base installés sur l'hôte.
+cli_tools_packages:
+  - curl
+  - git
+  - vim
+  - htop
+  - unzip
+  - ca-certificates
+
+# Ports TCP ouverts par le pare-feu (en plus de SSH, toujours
+# autorisé pour ne pas se couper l'accès à l'hôte).
+firewall_allowed_tcp_ports:
+  - 80
+  - 443
+
+# Filtrage IPv6 par ufw. À mettre à `false` uniquement sur un hôte
+# sans pile IPv6 fonctionnelle (par exemple certains environnements
+# de test conteneurisés dont le noyau ne supporte pas les cibles
+# ip6tables REJECT).
+firewall_enable_ipv6: true
