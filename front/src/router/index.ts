@@ -25,6 +25,11 @@ const router = createRouter({
       component: () => import('@/views/CandidatureFormView.vue'),
       props: true,
     },
+    {
+      path: '/monitoring',
+      name: 'monitoring',
+      component: () => import('@/views/MonitoringView.vue'),
+    },
   ],
 })
 

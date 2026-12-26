@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import urllib.request
 
 from worker.metrics import (
@@ -84,6 +85,33 @@ def test_la_jauge_de_lag_est_exposee_par_partition():
             corps = response.read().decode("utf-8")
 
         assert 'worker_kafka_consumer_lag_messages{partition="0"} 2.0' in corps
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def test_le_endpoint_status_expose_les_memes_valeurs_en_json():
+    server, _thread = demarrer_serveur_metrics(0)
+    port = server.server_port
+
+    try:
+        mettre_a_jour_statistiques(
+            Statistiques(
+                total_candidatures=2,
+                candidatures_avec_reponse=1,
+                taux_reponse=0.5,
+                delai_moyen_premiere_reponse_jours=3.0,
+            )
+        )
+
+        with urllib.request.urlopen(f"http://localhost:{port}/status") as response:
+            assert response.status == 200
+            assert response.headers["Content-Type"] == "application/json"
+            assert response.headers["Access-Control-Allow-Origin"] == "*"
+            etat = json.loads(response.read().decode("utf-8"))
+
+        assert etat["worker_taux_reponse"] == 0.5
+        assert etat["worker_delai_moyen_premiere_reponse_jours"] == 3.0
     finally:
         server.shutdown()
         server.server_close()
