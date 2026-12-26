@@ -1,0 +1,56 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag à utiliser pour la release (ex. v0.1.0)"
+        required: true
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Déterminer le tag de release
+        id: version
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "tag=${{ inputs.tag }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "tag=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build et export de l'image api
+        run: |
+          docker build -t "job-tracker-api:${{ steps.version.outputs.tag }}" ./api
+          docker save "job-tracker-api:${{ steps.version.outputs.tag }}" \
+            | gzip > "job-tracker-api-${{ steps.version.outputs.tag }}.tar.gz"
+
+      - name: Build et export de l'image worker
+        run: |
+          docker build -t "job-tracker-worker:${{ steps.version.outputs.tag }}" ./worker
+          docker save "job-tracker-worker:${{ steps.version.outputs.tag }}" \
+            | gzip > "job-tracker-worker-${{ steps.version.outputs.tag }}.tar.gz"
+
+      - name: Build et export de l'image front
+        run: |
+          docker build -t "job-tracker-front:${{ steps.version.outputs.tag }}" ./front
+          docker save "job-tracker-front:${{ steps.version.outputs.tag }}" \
+            | gzip > "job-tracker-front-${{ steps.version.outputs.tag }}.tar.gz"
+
+      - name: Publier la release GitHub
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          generate_release_notes: true
+          files: |
+            job-tracker-api-${{ steps.version.outputs.tag }}.tar.gz
+            job-tracker-worker-${{ steps.version.outputs.tag }}.tar.gz
+            job-tracker-front-${{ steps.version.outputs.tag }}.tar.gz
