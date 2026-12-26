@@ -25,6 +25,11 @@ const router = createRouter({
       component: () => import('@/views/CandidatureFormView.vue'),
       props: true,
     },
+    {
+      path: '/kanban',
+      name: 'kanban',
+      component: () => import('@/views/KanbanView.vue'),
+    },
   ],
 })
 
