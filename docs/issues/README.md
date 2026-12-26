@@ -75,3 +75,15 @@ dépôt réel. Voir ADR-009 dans `docs/decisions.md`. Une vérification de
 bout en bout (poussée d'un tag réel, ou déclenchement manuel depuis
 l'onglet Actions) reste à faire, prévue pour un futur ticket de
 release.
+
+## Installabilité de la PWA non vérifiée visuellement (ticket #62)
+
+Le manifeste web et le service worker générés par `vite-plugin-pwa`
+ont été vérifiés techniquement (`manifest.webmanifest`, `sw.js` et les
+icônes `192x192`/`512x512` répondent `200` via `vite preview`), mais la
+bannière d'installation effective du navigateur n'a pas pu être
+vérifiée, faute d'accès à un navigateur dans l'environnement où ce
+ticket a été implémenté. Voir ADR-010 dans `docs/decisions.md`. Une
+vérification manuelle (Chrome/Edge desktop ou mobile, menu
+« Installer l'application ») reste à faire avant de considérer ce
+ticket pleinement clos.
