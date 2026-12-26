@@ -8,6 +8,25 @@ function remplirDate(selecteur: string, valeur: string): void {
   cy.get(selecteur).invoke('val', valeur).trigger('input').trigger('change')
 }
 
+// Le changement de statut déclenche un événement Kafka traité de façon
+// asynchrone par le worker : l'historique n'est à jour qu'une fois ce
+// traitement terminé, d'où cette nouvelle tentative bornée plutôt qu'une
+// unique lecture susceptible de précéder le traitement.
+function attendreHistorique(
+  apiUrl: string,
+  candidatureId: string,
+  longueurAttendue: number,
+  tentativesRestantes = 10,
+): Cypress.Chainable<Cypress.Response<{ nouveau_statut: string }[]>> {
+  return cy.request(`${apiUrl}/candidatures/${candidatureId}/historique`).then((reponse) => {
+    if (reponse.body.length >= longueurAttendue || tentativesRestantes <= 0) {
+      return reponse
+    }
+    cy.wait(200)
+    return attendreHistorique(apiUrl, candidatureId, longueurAttendue, tentativesRestantes - 1)
+  })
+}
+
 describe('Parcours candidatures', () => {
   let candidaturesCreees: string[] = []
 
@@ -139,6 +158,32 @@ describe('Parcours candidatures', () => {
     })
   })
 
+  it('permet de trier la liste en cliquant sur un en-tête de colonne', () => {
+    cy.fixture<CandidaturePayload>('candidature').then((base) => {
+      const prefixe = `TriColonne${Date.now()}`
+      const premiere = `${prefixe} A`
+      const seconde = `${prefixe} Z`
+
+      cy.creerCandidatureViaApi({ ...base, entreprise: seconde })
+        .its('id')
+        .then((id) => candidaturesCreees.push(id))
+      cy.creerCandidatureViaApi({ ...base, entreprise: premiere })
+        .its('id')
+        .then((id) => candidaturesCreees.push(id))
+
+      cy.visit('/')
+      cy.get('#recherche').type(prefixe)
+      cy.contains('th button', 'Entreprise').click()
+
+      cy.get('tbody tr').should('have.length', 2)
+      cy.get('tbody tr').first().should('contain', premiere)
+
+      cy.contains('th button', 'Entreprise').click()
+
+      cy.get('tbody tr').first().should('contain', seconde)
+    })
+  })
+
   it('permet de changer le statut depuis le Kanban sans glisser-déposer', () => {
     cy.fixture<CandidaturePayload>('candidature').then((base) => {
       const entreprise = nomEntrepriseUnique('Kanban')
@@ -155,12 +200,10 @@ describe('Parcours candidatures', () => {
             .should('have.value', 'entretien')
 
           cy.env(['apiUrl']).then(({ apiUrl }) =>
-            cy
-              .request(`${apiUrl}/candidatures/${candidature.id}/historique`)
-              .then((reponse) => {
-                expect(reponse.body).to.have.length(2)
-                expect(reponse.body[1].nouveau_statut).to.eq('entretien')
-              }),
+            attendreHistorique(apiUrl, candidature.id, 2).then((reponse) => {
+              expect(reponse.body).to.have.length(2)
+              expect(reponse.body[1].nouveau_statut).to.eq('entretien')
+            }),
           )
         },
       )

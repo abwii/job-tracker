@@ -5,7 +5,7 @@ import { useToasts } from '@/composables/toasts'
 import { LIBELLES_STATUT, STATUTS } from '@/constants/statuts'
 import { listerCandidatures, supprimerCandidature } from '@/services/candidatures'
 import type { ApiError } from '@/services/http'
-import type { Candidature, PaginatedResult } from '@/types/candidature'
+import type { ColonneTriable, Candidature, OrdreTri, PaginatedResult } from '@/types/candidature'
 import { StatutCandidature } from '@/types/candidature'
 import { SEUIL_SANS_REPONSE_JOURS, estSansReponseDepuisLongtemps, joursEcoulesDepuis } from '@/utils/alertes'
 import { candidaturesVersCsv, candidaturesVersJson, telechargerFichier } from '@/utils/export'
@@ -15,12 +15,21 @@ const TAILLE_PAGE = 10
 const TAILLE_PAGE_EXPORT = 100
 const DELAI_DEBOUNCE_MS = 300
 
+const COLONNES: { cle: ColonneTriable; libelle: string }[] = [
+  { cle: 'entreprise', libelle: 'Entreprise' },
+  { cle: 'poste', libelle: 'Poste' },
+  { cle: 'date', libelle: 'Date' },
+  { cle: 'statut', libelle: 'Statut' },
+]
+
 const { notifierSucces, notifierErreur } = useToasts()
 
 const recherche = ref('')
 const tagFiltre = ref('')
 const statutSelectionne = ref<StatutCandidature | null>(null)
 const page = ref(1)
+const colonneTri = ref<ColonneTriable>('date')
+const ordreTri = ref<OrdreTri>('DESC')
 
 const resultat = ref<PaginatedResult<Candidature> | null>(null)
 const compteurs = ref<Partial<Record<StatutCandidature | 'total', number>>>({})
@@ -57,6 +66,8 @@ async function chargerListe(): Promise<void> {
       statut: statutSelectionne.value ?? undefined,
       recherche: recherche.value || undefined,
       tag: tagFiltre.value || undefined,
+      tri: colonneTri.value,
+      ordre: ordreTri.value,
     })
   } catch (e) {
     erreur.value = (e as ApiError).message
@@ -121,6 +132,17 @@ function selectionnerStatut(statut: StatutCandidature | null): void {
 
 function changerPage(nouvellePage: number): void {
   page.value = nouvellePage
+  chargerListe()
+}
+
+function trierPar(colonne: ColonneTriable): void {
+  if (colonneTri.value === colonne) {
+    ordreTri.value = ordreTri.value === 'ASC' ? 'DESC' : 'ASC'
+  } else {
+    colonneTri.value = colonne
+    ordreTri.value = 'ASC'
+  }
+  page.value = 1
   chargerListe()
 }
 
@@ -303,10 +325,12 @@ onUnmounted(() => {
     <table v-else class="table table-hover align-middle">
       <thead>
         <tr>
-          <th scope="col">Entreprise</th>
-          <th scope="col">Poste</th>
-          <th scope="col">Date</th>
-          <th scope="col">Statut</th>
+          <th v-for="colonne in COLONNES" :key="colonne.cle" scope="col">
+            <button type="button" class="btn btn-link p-0 text-decoration-none" @click="trierPar(colonne.cle)">
+              {{ colonne.libelle }}
+              <span v-if="colonneTri === colonne.cle">{{ ordreTri === 'ASC' ? '▲' : '▼' }}</span>
+            </button>
+          </th>
           <th scope="col">Tags</th>
           <th scope="col"></th>
         </tr>

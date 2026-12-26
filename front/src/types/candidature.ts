@@ -51,10 +51,15 @@ export interface PaginatedResult<T> {
   meta: PaginationMeta
 }
 
+export type ColonneTriable = 'entreprise' | 'poste' | 'date' | 'statut'
+export type OrdreTri = 'ASC' | 'DESC'
+
 export interface ListerCandidaturesParams {
   page?: number
   pageSize?: number
   statut?: StatutCandidature
   recherche?: string
   tag?: string
+  tri?: ColonneTriable
+  ordre?: OrdreTri
 }

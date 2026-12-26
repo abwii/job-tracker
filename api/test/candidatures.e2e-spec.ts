@@ -137,6 +137,38 @@ describe('Candidatures (e2e)', () => {
       });
     });
 
+    it('trie les candidatures par entreprise, ascendant ou descendant', async () => {
+      await request(app.getHttpServer())
+        .post('/candidatures')
+        .send({ ...payloadValide, entreprise: 'Zorg' });
+      await request(app.getHttpServer())
+        .post('/candidatures')
+        .send({ ...payloadValide, entreprise: 'Acme' });
+
+      const ascendant = await request(app.getHttpServer())
+        .get('/candidatures')
+        .query({ tri: 'entreprise', ordre: 'ASC' })
+        .expect(200);
+      expect(
+        ascendant.body.data.map((c: { entreprise: string }) => c.entreprise),
+      ).toEqual(['Acme', 'Zorg']);
+
+      const descendant = await request(app.getHttpServer())
+        .get('/candidatures')
+        .query({ tri: 'entreprise', ordre: 'DESC' })
+        .expect(200);
+      expect(
+        descendant.body.data.map((c: { entreprise: string }) => c.entreprise),
+      ).toEqual(['Zorg', 'Acme']);
+    });
+
+    it('rejette une colonne de tri inconnue', () => {
+      return request(app.getHttpServer())
+        .get('/candidatures')
+        .query({ tri: 'id; DROP TABLE candidatures;' })
+        .expect(400);
+    });
+
     it('filtre les candidatures par tag', async () => {
       await request(app.getHttpServer())
         .post('/candidatures')
