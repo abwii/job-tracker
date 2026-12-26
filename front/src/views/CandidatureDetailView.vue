@@ -2,6 +2,7 @@
 import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import ModaleConfirmation from '@/components/ModaleConfirmation.vue'
+import { useToasts } from '@/composables/toasts'
 import { LIBELLES_STATUT, STATUTS } from '@/constants/statuts'
 import {
   modifierCandidature,
@@ -17,6 +18,7 @@ import { formaterDate, formaterDateHeure } from '@/utils/dates'
 const route = useRoute()
 const router = useRouter()
 const id = route.params.id as string
+const { notifierSucces, notifierErreur } = useToasts()
 
 const candidature = ref<Candidature | null>(null)
 const historique = ref<StatutHistorique[]>([])
@@ -25,11 +27,9 @@ const erreur = ref<string | null>(null)
 
 const nouveauStatut = ref<StatutCandidature | ''>('')
 const changementEnCours = ref(false)
-const erreurChangement = ref<string | null>(null)
 
 const modaleSuppression = ref<InstanceType<typeof ModaleConfirmation> | null>(null)
 const suppressionEnCours = ref(false)
-const erreurSuppression = ref<string | null>(null)
 
 async function charger(): Promise<void> {
   chargement.value = true
@@ -53,33 +53,32 @@ async function changerStatut(): Promise<void> {
   if (!nouveauStatut.value) return
 
   changementEnCours.value = true
-  erreurChangement.value = null
 
   try {
     candidature.value = await modifierCandidature(id, { statut: nouveauStatut.value })
     historique.value = await obtenirHistorique(id)
     nouveauStatut.value = ''
+    notifierSucces('Statut mis à jour.')
   } catch (e) {
-    erreurChangement.value = (e as ApiError).message
+    notifierErreur((e as ApiError).message)
   } finally {
     changementEnCours.value = false
   }
 }
 
 function demanderSuppression(): void {
-  erreurSuppression.value = null
   modaleSuppression.value?.ouvrir()
 }
 
 async function confirmerSuppression(): Promise<void> {
   suppressionEnCours.value = true
-  erreurSuppression.value = null
 
   try {
     await supprimerCandidature(id)
-    router.push({ name: 'candidatures-liste', query: { supprimee: '1' } })
+    notifierSucces('La candidature a été supprimée.')
+    router.push({ name: 'candidatures-liste' })
   } catch (e) {
-    erreurSuppression.value = (e as ApiError).message
+    notifierErreur((e as ApiError).message)
     suppressionEnCours.value = false
   }
 }
@@ -114,10 +113,6 @@ onMounted(charger)
           Supprimer
         </button>
       </div>
-    </div>
-
-    <div v-if="erreurSuppression" class="alert alert-danger" role="alert">
-      {{ erreurSuppression }}
     </div>
 
     <dl class="row">
@@ -166,7 +161,6 @@ onMounted(charger)
         </button>
       </div>
     </form>
-    <div v-if="erreurChangement" class="alert alert-danger" role="alert">{{ erreurChangement }}</div>
 
     <h2 class="h5 mt-4">Historique des statuts</h2>
     <p v-if="historique.length === 0" class="text-body-secondary">Aucun historique.</p>

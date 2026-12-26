@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
 import ModaleConfirmation from '@/components/ModaleConfirmation.vue'
+import { useToasts } from '@/composables/toasts'
 import { LIBELLES_STATUT, STATUTS } from '@/constants/statuts'
 import { listerCandidatures, supprimerCandidature } from '@/services/candidatures'
 import type { ApiError } from '@/services/http'
@@ -13,8 +13,7 @@ import { formaterDate } from '@/utils/dates'
 const TAILLE_PAGE = 10
 const DELAI_DEBOUNCE_MS = 300
 
-const route = useRoute()
-const router = useRouter()
+const { notifierSucces, notifierErreur } = useToasts()
 
 const recherche = ref('')
 const statutSelectionne = ref<StatutCandidature | null>(null)
@@ -30,8 +29,6 @@ let minuteurDebounce: ReturnType<typeof setTimeout> | undefined
 const modaleSuppression = ref<InstanceType<typeof ModaleConfirmation> | null>(null)
 const candidatureASupprimer = ref<Candidature | null>(null)
 const suppressionEnCours = ref(false)
-const messageSucces = ref<string | null>(null)
-const erreurSuppression = ref<string | null>(null)
 
 const nombreSansReponseAffichees = computed(
   () => resultat.value?.data.filter(estSansReponseDepuisLongtemps).length ?? 0,
@@ -101,7 +98,6 @@ function changerPage(nouvellePage: number): void {
 
 function demanderSuppression(candidature: Candidature): void {
   candidatureASupprimer.value = candidature
-  erreurSuppression.value = null
   modaleSuppression.value?.ouvrir()
 }
 
@@ -110,15 +106,13 @@ async function confirmerSuppression(): Promise<void> {
   if (!candidature) return
 
   suppressionEnCours.value = true
-  erreurSuppression.value = null
-  messageSucces.value = null
 
   try {
     await supprimerCandidature(candidature.id)
-    messageSucces.value = `La candidature « ${candidature.entreprise} » a été supprimée.`
+    notifierSucces(`La candidature « ${candidature.entreprise} » a été supprimée.`)
     await Promise.all([chargerListe(), chargerCompteurs()])
   } catch (e) {
-    erreurSuppression.value = (e as ApiError).message
+    notifierErreur((e as ApiError).message)
   } finally {
     suppressionEnCours.value = false
     candidatureASupprimer.value = null
@@ -126,11 +120,6 @@ async function confirmerSuppression(): Promise<void> {
 }
 
 onMounted(() => {
-  if (route.query.supprimee) {
-    messageSucces.value = 'La candidature a été supprimée.'
-    router.replace({ query: {} })
-  }
-
   chargerListe()
   chargerCompteurs()
 })
@@ -176,20 +165,6 @@ onUnmounted(() => {
       {{ LIBELLES_STATUT[statut] }}
       <span class="badge text-bg-light ms-1">{{ compteurs[statut] ?? '…' }}</span>
     </button>
-  </div>
-
-  <div v-if="messageSucces" class="alert alert-success alert-dismissible" role="alert">
-    {{ messageSucces }}
-    <button type="button" class="btn-close" @click="messageSucces = null" aria-label="Fermer"></button>
-  </div>
-  <div v-if="erreurSuppression" class="alert alert-danger alert-dismissible" role="alert">
-    {{ erreurSuppression }}
-    <button
-      type="button"
-      class="btn-close"
-      @click="erreurSuppression = null"
-      aria-label="Fermer"
-    ></button>
   </div>
 
   <div v-if="erreur" class="alert alert-danger" role="alert">{{ erreur }}</div>
