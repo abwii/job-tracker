@@ -32,6 +32,9 @@ venv/
 crash.log
 crash.*.log
 
+# Kubernetes
+infra/k8s/secret.yaml
+
 # Couverture de tests
 coverage/
 htmlcov/

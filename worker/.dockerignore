@@ -1,0 +1,15 @@
+.venv
+venv
+__pycache__
+*.pyc
+tests
+.pytest_cache
+.ruff_cache
+*.egg-info
+coverage.xml
+htmlcov
+.env
+.env.*
+!.env.example
+!.env.test.example
+*.md
