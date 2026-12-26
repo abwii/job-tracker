@@ -138,4 +138,30 @@ describe('Parcours candidatures', () => {
       })
     })
   })
+
+  it('permet de trier la liste en cliquant sur un en-tête de colonne', () => {
+    cy.fixture<CandidaturePayload>('candidature').then((base) => {
+      const prefixe = `TriColonne${Date.now()}`
+      const premiere = `${prefixe} A`
+      const seconde = `${prefixe} Z`
+
+      cy.creerCandidatureViaApi({ ...base, entreprise: seconde })
+        .its('id')
+        .then((id) => candidaturesCreees.push(id))
+      cy.creerCandidatureViaApi({ ...base, entreprise: premiere })
+        .its('id')
+        .then((id) => candidaturesCreees.push(id))
+
+      cy.visit('/')
+      cy.get('#recherche').type(prefixe)
+      cy.contains('th button', 'Entreprise').click()
+
+      cy.get('tbody tr').should('have.length', 2)
+      cy.get('tbody tr').first().should('contain', premiere)
+
+      cy.contains('th button', 'Entreprise').click()
+
+      cy.get('tbody tr').first().should('contain', seconde)
+    })
+  })
 })

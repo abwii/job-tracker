@@ -55,10 +55,12 @@ export class CandidaturesService {
   ): Promise<PaginatedResult<Candidature>> {
     const page = query.page ?? 1;
     const pageSize = query.pageSize ?? 10;
+    const tri = query.tri ?? 'date';
+    const ordre = query.ordre ?? 'DESC';
 
     const queryBuilder = this.candidatureRepository
       .createQueryBuilder('candidature')
-      .orderBy('candidature.date', 'DESC')
+      .orderBy(`candidature.${tri}`, ordre)
       .skip((page - 1) * pageSize)
       .take(pageSize);
 
