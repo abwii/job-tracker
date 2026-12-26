@@ -449,3 +449,54 @@ un registre de conteneurs (Docker Hub, GHCR, ECR...).
   #24) — seules les étapes de build et d'export ont été testées
   réellement, pour éviter de publier une release de test sur le dépôt
   réel. Voir `docs/issues/`.
+
+## ADR-010 : PWA limitée au périmètre « installable », sans lecture hors ligne des données
+
+**Date** : 2026-12-26
+**Ticket** : #62
+
+### Contexte
+
+Le ticket #62 demandait d'évaluer une transformation en PWA plutôt que
+de s'y engager à l'aveugle : manifeste, service worker, icônes
+d'installation d'un côté ; lecture hors ligne des candidatures déjà
+chargées de l'autre, nettement plus coûteuse (stratégie de cache des
+données d'API, gestion du retour en ligne, désynchronisation
+potentielle).
+
+### Décision
+
+Périmètre retenu : **installable uniquement**. `vite-plugin-pwa`
+(Workbox) génère un manifeste web et un service worker qui met en
+cache l'app shell (JS, CSS, HTML, icônes) avec une stratégie de
+précache, mais ne met jamais en cache les réponses de l'API : hors
+ligne, l'application se charge et s'affiche, mais toute action qui
+dépend de l'API (liste des candidatures, création, modification)
+échoue normalement, comme avant cette évolution.
+
+### Alternatives envisagées
+
+- Mettre aussi en cache les réponses de `GET /candidatures` (via une
+  stratégie Workbox `StaleWhileRevalidate` ou `NetworkFirst`) pour
+  permettre une consultation hors ligne des candidatures déjà
+  chargées : écarté pour ce ticket. Cela demande de décider quoi
+  faire des actions de mutation (création, modification, suppression)
+  tentées hors ligne — les mettre en file d'attente pour une
+  synchronisation au retour en ligne, ou les bloquer avec un message
+  explicite — ce qui dépasse largement la valeur d'un outil à usage
+  personnel et introduit un risque de données affichées périmées sans
+  que l'utilisateur en soit informé.
+
+### Conséquences
+
+- L'application est installable (manifeste + service worker générés
+  et servis, vérifiés via `vite preview` : `manifest.webmanifest`,
+  `sw.js` et les icônes `192x192`/`512x512` répondent tous `200`).
+- Un chargement entièrement hors ligne n'affiche aucune candidature :
+  seule la coquille de l'application (navigation, formulaires vides)
+  est disponible sans réseau.
+- L'installabilité elle-même (bannière d'installation du navigateur)
+  n'a pas pu être vérifiée visuellement dans l'environnement où ce
+  ticket a été implémenté, faute d'accès à un navigateur ; seule la
+  présence et la validité technique du manifeste et du service worker
+  ont été vérifiées.
