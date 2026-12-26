@@ -1,4 +1,6 @@
-<script setup lang="ts"></script>
+<script setup lang="ts">
+import ToastContainer from '@/components/ToastContainer.vue'
+</script>
 
 <template>
   <nav class="navbar navbar-expand-sm navbar-dark bg-dark mb-4">
@@ -20,4 +22,6 @@
   <main class="container pb-5">
     <RouterView />
   </main>
+
+  <ToastContainer />
 </template>
