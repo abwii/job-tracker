@@ -23,7 +23,8 @@
     "migration:create": "npm run typeorm -- migration:create",
     "migration:run": "npm run typeorm -- migration:run -d src/database/data-source.ts",
     "migration:revert": "npm run typeorm -- migration:revert -d src/database/data-source.ts",
-    "docs:generate": "ts-node -r tsconfig-paths/register scripts/generate-openapi.ts"
+    "docs:generate": "ts-node -r tsconfig-paths/register scripts/generate-openapi.ts",
+    "seed": "ts-node -r tsconfig-paths/register scripts/seed.ts"
   },
   "dependencies": {
     "@nestjs/common": "^10.0.0",

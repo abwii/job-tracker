@@ -62,8 +62,9 @@ describe('Parcours candidatures', () => {
 
   it('permet de filtrer les candidatures par statut', () => {
     cy.fixture<CandidaturePayload>('candidature').then((base) => {
-      const entrepriseEnvoyee = nomEntrepriseUnique('FiltreEnvoyee')
-      const entrepriseEntretien = nomEntrepriseUnique('FiltreEntretien')
+      const prefixe = `FiltreStatut${Date.now()}`
+      const entrepriseEnvoyee = `${prefixe} Envoyee`
+      const entrepriseEntretien = `${prefixe} Entretien`
 
       cy.creerCandidatureViaApi({ ...base, entreprise: entrepriseEnvoyee, statut: 'envoyee' })
         .its('id')
@@ -73,6 +74,9 @@ describe('Parcours candidatures', () => {
         .then((id) => candidaturesCreees.push(id))
 
       cy.visit('/')
+      // Filtre par ce préfixe pour que l'assertion reste valable quel que
+      // soit le nombre de candidatures déjà présentes (données de test).
+      cy.get('#recherche').type(prefixe)
       cy.contains('td', entrepriseEnvoyee).should('be.visible')
       cy.contains('td', entrepriseEntretien).should('be.visible')
 
@@ -137,6 +141,9 @@ describe('Parcours candidatures', () => {
 
       cy.creerCandidatureViaApi({ ...base, entreprise }).then(() => {
         cy.visit('/')
+        // Filtre par ce nom unique pour que le test reste valable quel que
+        // soit le nombre de candidatures déjà présentes (données de test).
+        cy.get('#recherche').type(entreprise)
         cy.contains('tr', entreprise).find('button.btn-outline-danger').click()
 
         cy.get('.modal').should('have.class', 'show')

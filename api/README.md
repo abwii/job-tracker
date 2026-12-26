@@ -76,8 +76,28 @@ npm run migration:revert
   d'intégration : aucun broker Kafka réel n'est nécessaire pour les
   exécuter.
 
+## Jeu de données de test
+
+Pour explorer le front avec des données variées (statuts, tags, dates
+étalées sur plusieurs semaines) plutôt qu'une base vide :
+
+```bash
+npm run seed   # API démarrée requise (voir « Démarrage local »)
+```
+
+Le script crée une vingtaine de candidatures via les vrais endpoints
+REST (`POST`/`PATCH`), donc avec un historique de statut cohérent. Si
+Kafka et le worker tournent aussi, les statistiques qu'expose le
+worker (taux de réponse, délai moyen) reflètent également ce jeu de
+données — sinon, seules les données côté API sont peuplées, ce qui
+reste suffisant pour tester la liste, les filtres, les tags, le tri,
+le Kanban, l'export et le graphique d'évolution. Le script est
+additif : le relancer crée un nouveau lot plutôt que de remplacer le
+précédent. Cibler une autre URL : `API_BASE_URL=http://localhost:4000 npm run seed`.
+
 ## Scripts utiles
 
 - `npm run start:dev` : démarrage en mode watch
 - `npm run lint` : ESLint
 - `npm run format` : Prettier
+- `npm run seed` : jeu de données de test (voir ci-dessus)
