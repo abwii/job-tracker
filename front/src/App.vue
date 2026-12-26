@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import ToastContainer from '@/components/ToastContainer.vue'
+import { useTheme } from '@/composables/theme'
+
+const { theme, basculerTheme } = useTheme()
 </script>
 
 <template>
@@ -8,13 +11,21 @@ import ToastContainer from '@/components/ToastContainer.vue'
       <RouterLink class="navbar-brand" :to="{ name: 'candidatures-liste' }">
         Suivi de candidatures
       </RouterLink>
-      <div class="navbar-nav flex-row gap-3">
+      <div class="navbar-nav flex-row gap-3 align-items-center">
         <RouterLink class="nav-link" :to="{ name: 'candidatures-liste' }">
           Candidatures
         </RouterLink>
         <RouterLink class="nav-link" :to="{ name: 'candidature-creation' }">
           Nouvelle candidature
         </RouterLink>
+        <button
+          type="button"
+          class="btn btn-outline-light btn-sm"
+          :aria-label="theme === 'dark' ? 'Passer au thème clair' : 'Passer au thème sombre'"
+          @click="basculerTheme"
+        >
+          {{ theme === 'dark' ? '☀️ Clair' : '🌙 Sombre' }}
+        </button>
       </div>
     </div>
   </nav>
