@@ -1,12 +1,42 @@
 # Suivi de candidatures
 
+[![CI](https://github.com/abwii/job-tracker/actions/workflows/ci.yml/badge.svg)](https://github.com/abwii/job-tracker/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![NestJS](https://img.shields.io/badge/NestJS-E0234E?logo=nestjs&logoColor=white)
+![Vue 3](https://img.shields.io/badge/Vue_3-4FC08D?logo=vuedotjs&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
+![Python](https://img.shields.io/badge/Python-3776AB?logo=python&logoColor=white)
+![Kafka](https://img.shields.io/badge/Kafka-231F20?logo=apachekafka&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?logo=postgresql&logoColor=white)
+![Kubernetes](https://img.shields.io/badge/Kubernetes-326CE5?logo=kubernetes&logoColor=white)
+![Terraform](https://img.shields.io/badge/Terraform-7B42BC?logo=terraform&logoColor=white)
+![Prometheus](https://img.shields.io/badge/Prometheus-E6522C?logo=prometheus&logoColor=white)
+![Grafana](https://img.shields.io/badge/Grafana-F46800?logo=grafana&logoColor=white)
+
 Application de suivi de candidatures d'emploi : création et suivi des
 candidatures, historique des changements de statut, et calcul de
 statistiques (taux de réponse, délai moyen avant première réponse) à
 partir d'un flux d'événements.
 
 Le projet est organisé en monorepo, chaque composant étant autonome et
-testable indépendamment.
+testable indépendamment, et vérifié contre de vraies infrastructures à
+chaque étape plutôt que par simple relecture de code (voir la section
+« Démarche d'ingénierie et revue » plus bas).
+
+## Architecture
+
+```mermaid
+flowchart LR
+    User((Utilisateur)) -->|HTTP| Front["Front Vue 3<br/>(S3 + CloudFront)"]
+    Front -->|HTTP/JSON| API["API NestJS<br/>(Kubernetes)"]
+    API -->|TypeORM| DB[(PostgreSQL)]
+    API -->|produit| Kafka{{Kafka}}
+    Kafka -->|consomme| Worker["Worker Python<br/>(Kubernetes)"]
+    Worker -->|état dérivé| DB
+    API -->|/metrics| Prometheus[(Prometheus)]
+    Worker -->|/metrics| Prometheus
+    Prometheus --> Grafana["Dashboard Grafana"]
+```
 
 ## Sommaire
 
