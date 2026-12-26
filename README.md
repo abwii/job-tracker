@@ -101,6 +101,7 @@ Résumé :
 cd api && npm test
 
 # worker : pytest, nécessite PostgreSQL (profil dev) et une base de test dédiée
+# (à créer une fois : docker compose exec postgres createdb -U job_tracker job_tracker_test)
 cd worker && cp .env.test.example .env.test && pytest
 
 # front : tests end-to-end (Cypress), nécessite la stack complète démarrée

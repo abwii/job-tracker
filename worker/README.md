@@ -70,6 +70,18 @@ dès son démarrage :
 
 ## Tests
 
+La base de données de test n'existe pas par défaut : `docker-compose.yml`
+(profil `dev`) ne crée que la base de développement (`POSTGRES_DB` du
+`.env` racine). Il faut créer une fois la base de test dédiée, dans le
+même conteneur PostgreSQL :
+
+```bash
+# depuis la racine du repo, infrastructure démarrée (profil dev)
+docker compose exec postgres createdb -U job_tracker job_tracker_test
+```
+
+Puis, depuis `worker/` :
+
 ```bash
 cp .env.test.example .env.test   # base de données dédiée aux tests
 pytest
