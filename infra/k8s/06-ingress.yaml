@@ -1,0 +1,32 @@
+# Nécessite un contrôleur Ingress nginx (voir infra/k8s/README.md pour
+# l'installation sur un cluster kind local).
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: job-tracker
+  namespace: job-tracker
+  annotations:
+    nginx.ingress.kubernetes.io/ssl-redirect: "false"
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: front.job-tracker.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: front
+                port:
+                  number: 8080
+    - host: api.job-tracker.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: api
+                port:
+                  number: 3000

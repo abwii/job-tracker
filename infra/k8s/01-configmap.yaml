@@ -1,0 +1,18 @@
+# Configuration non sensible, partagée par l'API et le worker.
+# Les valeurs sensibles (identifiants base de données) vivent dans le
+# Secret (voir 02-secret.example.yaml), jamais ici.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: job-tracker-config
+  namespace: job-tracker
+data:
+  APP_PORT: "3000"
+  CORS_ORIGIN: "http://front.job-tracker.local"
+  DB_HOST: "postgres"
+  DB_PORT: "5432"
+  KAFKA_BROKERS: "kafka:9092"
+  KAFKA_TOPIC_STATUS_CHANGED: "application.status.changed"
+  KAFKA_GROUP_ID: "job-tracker-worker"
+  LOG_LEVEL: "INFO"
+  METRICS_PORT: "9100"
