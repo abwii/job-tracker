@@ -166,4 +166,37 @@ describe('Parcours candidatures', () => {
       )
     })
   })
+
+  describe('Raccourcis clavier', () => {
+    it('n ouvre le formulaire de nouvelle candidature', () => {
+      cy.visit('/')
+      cy.get('body').type('n')
+      cy.location('pathname').should('eq', '/candidatures/nouvelle')
+    })
+
+    it('/ ramène sur la liste et place le focus sur la recherche', () => {
+      cy.visit('/candidatures/nouvelle')
+      cy.get('body').type('/')
+      cy.location('pathname').should('eq', '/')
+      cy.focused().should('have.id', 'recherche')
+    })
+
+    it('Échap ramène sur la liste des candidatures', () => {
+      cy.visit('/candidatures/nouvelle')
+      cy.get('body').type('{esc}')
+      cy.location('pathname').should('eq', '/')
+    })
+
+    it('? ouvre l’aide des raccourcis', () => {
+      cy.visit('/')
+      cy.get('body').type('?')
+      cy.get('.modal.show').should('contain', 'Raccourcis clavier')
+    })
+
+    it('n ne se déclenche pas pendant la saisie dans un champ de recherche', () => {
+      cy.visit('/')
+      cy.get('#recherche').type('n')
+      cy.location('pathname').should('eq', '/')
+    })
+  })
 })

@@ -45,6 +45,10 @@ export class Candidature {
   @Column({ type: 'text', nullable: true })
   notes: string | null;
 
+  @ApiProperty({ type: [String], example: ['remote', 'prioritaire'] })
+  @Column({ type: 'text', array: true, default: '{}' })
+  tags: string[];
+
   @ApiProperty()
   @CreateDateColumn({ type: 'timestamptz' })
   created_at: Date;
