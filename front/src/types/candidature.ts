@@ -14,6 +14,7 @@ export interface Candidature {
   statut: StatutCandidature
   lien_annonce: string | null
   notes: string | null
+  tags: string[]
   created_at: string
   updated_at: string
 }
@@ -33,6 +34,7 @@ export interface CreateCandidatureInput {
   statut?: StatutCandidature
   lien_annonce?: string
   notes?: string
+  tags?: string[]
 }
 
 export type UpdateCandidatureInput = Partial<CreateCandidatureInput>
@@ -57,6 +59,7 @@ export interface ListerCandidaturesParams {
   pageSize?: number
   statut?: StatutCandidature
   recherche?: string
+  tag?: string
   tri?: ColonneTriable
   ordre?: OrdreTri
 }

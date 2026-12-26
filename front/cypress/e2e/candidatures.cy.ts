@@ -164,4 +164,65 @@ describe('Parcours candidatures', () => {
       cy.get('tbody tr').first().should('contain', seconde)
     })
   })
+
+  it('permet de changer le statut depuis le Kanban sans glisser-déposer', () => {
+    cy.fixture<CandidaturePayload>('candidature').then((base) => {
+      const entreprise = nomEntrepriseUnique('Kanban')
+
+      cy.creerCandidatureViaApi({ ...base, entreprise, statut: 'envoyee' }).then(
+        (candidature) => {
+          candidaturesCreees.push(candidature.id)
+
+          cy.visit('/kanban')
+          cy.contains('.card', entreprise).find('select').select('entretien')
+
+          cy.contains('.card', entreprise)
+            .find('select')
+            .should('have.value', 'entretien')
+
+          cy.env(['apiUrl']).then(({ apiUrl }) =>
+            cy
+              .request(`${apiUrl}/candidatures/${candidature.id}/historique`)
+              .then((reponse) => {
+                expect(reponse.body).to.have.length(2)
+                expect(reponse.body[1].nouveau_statut).to.eq('entretien')
+              }),
+          )
+        },
+      )
+    })
+  })
+
+  describe('Raccourcis clavier', () => {
+    it('n ouvre le formulaire de nouvelle candidature', () => {
+      cy.visit('/')
+      cy.get('body').type('n')
+      cy.location('pathname').should('eq', '/candidatures/nouvelle')
+    })
+
+    it('/ ramène sur la liste et place le focus sur la recherche', () => {
+      cy.visit('/candidatures/nouvelle')
+      cy.get('body').type('/')
+      cy.location('pathname').should('eq', '/')
+      cy.focused().should('have.id', 'recherche')
+    })
+
+    it('Échap ramène sur la liste des candidatures', () => {
+      cy.visit('/candidatures/nouvelle')
+      cy.get('body').type('{esc}')
+      cy.location('pathname').should('eq', '/')
+    })
+
+    it('? ouvre l’aide des raccourcis', () => {
+      cy.visit('/')
+      cy.get('body').type('?')
+      cy.get('.modal.show').should('contain', 'Raccourcis clavier')
+    })
+
+    it('n ne se déclenche pas pendant la saisie dans un champ de recherche', () => {
+      cy.visit('/')
+      cy.get('#recherche').type('n')
+      cy.location('pathname').should('eq', '/')
+    })
+  })
 })

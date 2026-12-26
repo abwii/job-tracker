@@ -1,15 +1,18 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import ModaleConfirmation from '@/components/ModaleConfirmation.vue'
+import { useToasts } from '@/composables/toasts'
 import { LIBELLES_STATUT, STATUTS } from '@/constants/statuts'
 import { listerCandidatures, supprimerCandidature } from '@/services/candidatures'
 import type { ApiError } from '@/services/http'
 import type { ColonneTriable, Candidature, OrdreTri, PaginatedResult } from '@/types/candidature'
 import { StatutCandidature } from '@/types/candidature'
+import { SEUIL_SANS_REPONSE_JOURS, estSansReponseDepuisLongtemps, joursEcoulesDepuis } from '@/utils/alertes'
+import { candidaturesVersCsv, candidaturesVersJson, telechargerFichier } from '@/utils/export'
 import { formaterDate } from '@/utils/dates'
 
 const TAILLE_PAGE = 10
+const TAILLE_PAGE_EXPORT = 100
 const DELAI_DEBOUNCE_MS = 300
 
 const COLONNES: { cle: ColonneTriable; libelle: string }[] = [
@@ -19,10 +22,10 @@ const COLONNES: { cle: ColonneTriable; libelle: string }[] = [
   { cle: 'statut', libelle: 'Statut' },
 ]
 
-const route = useRoute()
-const router = useRouter()
+const { notifierSucces, notifierErreur } = useToasts()
 
 const recherche = ref('')
+const tagFiltre = ref('')
 const statutSelectionne = ref<StatutCandidature | null>(null)
 const page = ref(1)
 const colonneTri = ref<ColonneTriable>('date')
@@ -38,8 +41,19 @@ let minuteurDebounce: ReturnType<typeof setTimeout> | undefined
 const modaleSuppression = ref<InstanceType<typeof ModaleConfirmation> | null>(null)
 const candidatureASupprimer = ref<Candidature | null>(null)
 const suppressionEnCours = ref(false)
-const messageSucces = ref<string | null>(null)
-const erreurSuppression = ref<string | null>(null)
+
+const nombreSansReponseAffichees = computed(
+  () => resultat.value?.data.filter(estSansReponseDepuisLongtemps).length ?? 0,
+)
+
+const exportEnCours = ref(false)
+const erreurExport = ref<string | null>(null)
+
+const elementRecherche = ref<HTMLInputElement | null>(null)
+
+function focaliserRecherche(): void {
+  elementRecherche.value?.focus()
+}
 
 async function chargerListe(): Promise<void> {
   chargementListe.value = true
@@ -51,6 +65,7 @@ async function chargerListe(): Promise<void> {
       pageSize: TAILLE_PAGE,
       statut: statutSelectionne.value ?? undefined,
       recherche: recherche.value || undefined,
+      tag: tagFiltre.value || undefined,
       tri: colonneTri.value,
       ordre: ordreTri.value,
     })
@@ -62,7 +77,11 @@ async function chargerListe(): Promise<void> {
 }
 
 async function chargerCompteurs(): Promise<void> {
-  const parametresCommuns = { recherche: recherche.value || undefined, pageSize: 1 }
+  const parametresCommuns = {
+    recherche: recherche.value || undefined,
+    tag: tagFiltre.value || undefined,
+    pageSize: 1,
+  }
 
   try {
     const [total, ...parStatut] = await Promise.all([
@@ -94,6 +113,17 @@ function surRecherche(valeur: string): void {
   }, DELAI_DEBOUNCE_MS)
 }
 
+function surTagFiltre(valeur: string): void {
+  tagFiltre.value = valeur
+  page.value = 1
+
+  if (minuteurDebounce) clearTimeout(minuteurDebounce)
+  minuteurDebounce = setTimeout(() => {
+    chargerListe()
+    chargerCompteurs()
+  }, DELAI_DEBOUNCE_MS)
+}
+
 function selectionnerStatut(statut: StatutCandidature | null): void {
   statutSelectionne.value = statut
   page.value = 1
@@ -116,9 +146,56 @@ function trierPar(colonne: ColonneTriable): void {
   chargerListe()
 }
 
+async function obtenirToutesLesCandidaturesFiltrees(): Promise<Candidature[]> {
+  const toutes: Candidature[] = []
+  let pageCourante = 1
+  let totalPages = 1
+
+  do {
+    const resultatPage = await listerCandidatures({
+      page: pageCourante,
+      pageSize: TAILLE_PAGE_EXPORT,
+      statut: statutSelectionne.value ?? undefined,
+      recherche: recherche.value || undefined,
+    })
+    toutes.push(...resultatPage.data)
+    totalPages = resultatPage.meta.totalPages
+    pageCourante += 1
+  } while (pageCourante <= totalPages)
+
+  return toutes
+}
+
+async function exporter(format: 'csv' | 'json'): Promise<void> {
+  exportEnCours.value = true
+  erreurExport.value = null
+
+  try {
+    const candidatures = await obtenirToutesLesCandidaturesFiltrees()
+    const horodatage = new Date().toISOString().slice(0, 10)
+
+    if (format === 'csv') {
+      telechargerFichier(
+        candidaturesVersCsv(candidatures),
+        `candidatures-${horodatage}.csv`,
+        'text/csv;charset=utf-8',
+      )
+    } else {
+      telechargerFichier(
+        candidaturesVersJson(candidatures),
+        `candidatures-${horodatage}.json`,
+        'application/json',
+      )
+    }
+  } catch (e) {
+    erreurExport.value = (e as ApiError).message
+  } finally {
+    exportEnCours.value = false
+  }
+}
+
 function demanderSuppression(candidature: Candidature): void {
   candidatureASupprimer.value = candidature
-  erreurSuppression.value = null
   modaleSuppression.value?.ouvrir()
 }
 
@@ -127,15 +204,13 @@ async function confirmerSuppression(): Promise<void> {
   if (!candidature) return
 
   suppressionEnCours.value = true
-  erreurSuppression.value = null
-  messageSucces.value = null
 
   try {
     await supprimerCandidature(candidature.id)
-    messageSucces.value = `La candidature « ${candidature.entreprise} » a été supprimée.`
+    notifierSucces(`La candidature « ${candidature.entreprise} » a été supprimée.`)
     await Promise.all([chargerListe(), chargerCompteurs()])
   } catch (e) {
-    erreurSuppression.value = (e as ApiError).message
+    notifierErreur((e as ApiError).message)
   } finally {
     suppressionEnCours.value = false
     candidatureASupprimer.value = null
@@ -143,33 +218,71 @@ async function confirmerSuppression(): Promise<void> {
 }
 
 onMounted(() => {
-  if (route.query.supprimee) {
-    messageSucces.value = 'La candidature a été supprimée.'
-    router.replace({ query: {} })
-  }
-
   chargerListe()
   chargerCompteurs()
+
+  window.addEventListener('focus-recherche', focaliserRecherche)
 })
 
 onUnmounted(() => {
+  window.removeEventListener('focus-recherche', focaliserRecherche)
   if (minuteurDebounce) clearTimeout(minuteurDebounce)
 })
 </script>
 
 <template>
-  <h1 class="h3 mb-3">Candidatures</h1>
+  <div class="d-flex justify-content-between align-items-start mb-3">
+    <h1 class="h3 mb-0">Candidatures</h1>
+    <div class="d-flex gap-2">
+      <button
+        type="button"
+        class="btn btn-outline-secondary btn-sm"
+        :disabled="exportEnCours"
+        @click="exporter('csv')"
+      >
+        Exporter en CSV
+      </button>
+      <button
+        type="button"
+        class="btn btn-outline-secondary btn-sm"
+        :disabled="exportEnCours"
+        @click="exporter('json')"
+      >
+        Exporter en JSON
+      </button>
+    </div>
+  </div>
 
-  <div class="mb-3 col-md-6">
-    <label for="recherche" class="form-label">Recherche (entreprise ou poste)</label>
-    <input
-      id="recherche"
-      type="search"
-      class="form-control"
-      placeholder="Ex. Acme, Développeur..."
-      :value="recherche"
-      @input="surRecherche(($event.target as HTMLInputElement).value)"
-    />
+  <div v-if="erreurExport" class="alert alert-danger alert-dismissible" role="alert">
+    {{ erreurExport }}
+    <button type="button" class="btn-close" @click="erreurExport = null" aria-label="Fermer"></button>
+  </div>
+
+  <div class="row">
+    <div class="mb-3 col-md-6">
+      <label for="recherche" class="form-label">Recherche (entreprise ou poste)</label>
+      <input
+        id="recherche"
+        ref="elementRecherche"
+        type="search"
+        class="form-control"
+        placeholder="Ex. Acme, Développeur..."
+        :value="recherche"
+        @input="surRecherche(($event.target as HTMLInputElement).value)"
+      />
+    </div>
+
+    <div class="mb-3 col-md-6">
+      <label for="tag-filtre" class="form-label">Filtrer par tag</label>
+      <input
+        id="tag-filtre"
+        type="search"
+        class="form-control"
+        placeholder="Ex. remote"
+        :value="tagFiltre"
+        @input="surTagFiltre(($event.target as HTMLInputElement).value)"
+      />
+    </div>
   </div>
 
   <div class="d-flex flex-wrap gap-2 mb-4" role="group" aria-label="Filtrer par statut">
@@ -195,25 +308,16 @@ onUnmounted(() => {
     </button>
   </div>
 
-  <div v-if="messageSucces" class="alert alert-success alert-dismissible" role="alert">
-    {{ messageSucces }}
-    <button type="button" class="btn-close" @click="messageSucces = null" aria-label="Fermer"></button>
-  </div>
-  <div v-if="erreurSuppression" class="alert alert-danger alert-dismissible" role="alert">
-    {{ erreurSuppression }}
-    <button
-      type="button"
-      class="btn-close"
-      @click="erreurSuppression = null"
-      aria-label="Fermer"
-    ></button>
-  </div>
-
   <div v-if="erreur" class="alert alert-danger" role="alert">{{ erreur }}</div>
 
   <div v-else-if="chargementListe" class="text-body-secondary">Chargement…</div>
 
   <template v-else-if="resultat">
+    <div v-if="nombreSansReponseAffichees > 0" class="alert alert-warning" role="alert">
+      {{ nombreSansReponseAffichees }} candidature(s) affichée(s) sans réponse depuis plus de
+      {{ SEUIL_SANS_REPONSE_JOURS }} jours.
+    </div>
+
     <p v-if="resultat.data.length === 0" class="text-body-secondary">
       Aucune candidature ne correspond à ces critères.
     </p>
@@ -227,6 +331,7 @@ onUnmounted(() => {
               <span v-if="colonneTri === colonne.cle">{{ ordreTri === 'ASC' ? '▲' : '▼' }}</span>
             </button>
           </th>
+          <th scope="col">Tags</th>
           <th scope="col"></th>
         </tr>
       </thead>
@@ -241,6 +346,22 @@ onUnmounted(() => {
           <td>{{ formaterDate(candidature.date) }}</td>
           <td>
             <span class="badge text-bg-secondary">{{ LIBELLES_STATUT[candidature.statut] }}</span>
+            <span
+              v-if="estSansReponseDepuisLongtemps(candidature)"
+              class="badge text-bg-warning ms-1"
+              :title="`Sans réponse depuis ${joursEcoulesDepuis(candidature.date)} jours`"
+            >
+              ⏳ {{ joursEcoulesDepuis(candidature.date) }} j
+            </span>
+          </td>
+          <td>
+            <span
+              v-for="tag in candidature.tags"
+              :key="tag"
+              class="badge text-bg-info text-dark me-1"
+            >
+              {{ tag }}
+            </span>
           </td>
           <td class="text-end">
             <button

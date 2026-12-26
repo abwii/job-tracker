@@ -55,6 +55,14 @@ export class QueryCandidaturesDto {
   recherche?: string;
 
   @ApiPropertyOptional({
+    example: 'remote',
+    description: 'Filtrer les candidatures portant ce tag',
+  })
+  @IsOptional()
+  @IsString()
+  tag?: string;
+
+  @ApiPropertyOptional({
     enum: COLONNES_TRIABLES,
     default: 'date',
     description: 'Colonne sur laquelle trier la liste',

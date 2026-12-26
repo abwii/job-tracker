@@ -4,7 +4,7 @@ import * as request from 'supertest';
 import { AppModule } from './../src/app.module';
 import { STATUS_CHANGED_PRODUCER } from '../src/kafka/status-changed-producer.interface';
 
-describe('HealthController (e2e)', () => {
+describe('App (e2e)', () => {
   let app: INestApplication;
 
   beforeEach(async () => {
@@ -28,5 +28,18 @@ describe('HealthController (e2e)', () => {
       .get('/health')
       .expect(200)
       .expect({ status: 'ok', database: 'up' });
+  });
+
+  it('/metrics/json (GET)', async () => {
+    const response = await request(app.getHttpServer())
+      .get('/metrics/json')
+      .expect(200);
+
+    expect(Array.isArray(response.body)).toBe(true);
+    expect(
+      response.body.some(
+        (famille: { name: string }) => famille.name === 'http_requests_total',
+      ),
+    ).toBe(true);
   });
 });

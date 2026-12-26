@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import json
 import math
-from wsgiref.simple_server import WSGIServer
+import threading
+from wsgiref.simple_server import WSGIServer, make_server
 
-from prometheus_client import CollectorRegistry, Counter, Gauge, start_http_server
+from prometheus_client import CollectorRegistry, Counter, Gauge, make_wsgi_app
 
 from worker.stats import Statistiques
 
@@ -53,8 +55,47 @@ taux_reponse.set(math.nan)
 delai_moyen_premiere_reponse_jours.set(math.nan)
 
 
-def demarrer_serveur_metrics(port: int) -> tuple[WSGIServer, object]:
-    return start_http_server(port, registry=registry)
+def construire_etat_json() -> dict[str, float | None]:
+    """Valeurs courantes des métriques, sous une forme JSON simple pour le front."""
+    etat: dict[str, float | None] = {}
+    for famille in registry.collect():
+        for echantillon in famille.samples:
+            if echantillon.labels:
+                suffixe = ",".join(f"{cle}={valeur}" for cle, valeur in echantillon.labels.items())
+                cle = f"{echantillon.name}{{{suffixe}}}"
+            else:
+                cle = echantillon.name
+            etat[cle] = None if math.isnan(echantillon.value) else echantillon.value
+    return etat
+
+
+def _app_wsgi(environ: dict[str, object], start_response) -> list[bytes]:  # noqa: ANN001
+    """Sert /metrics (Prometheus) et /status (JSON), avec CORS ouvert.
+
+    Les deux endpoints n'exposent que des données opérationnelles non
+    sensibles : un CORS ouvert évite d'avoir à configurer une origine
+    pour ce seul serveur, séparé de celui de l'API.
+    """
+    entetes_cors = [("Access-Control-Allow-Origin", "*")]
+
+    if environ.get("PATH_INFO") == "/status":
+        corps = json.dumps(construire_etat_json()).encode("utf-8")
+        entetes = [
+            *entetes_cors,
+            ("Content-Type", "application/json"),
+            ("Content-Length", str(len(corps))),
+        ]
+        start_response("200 OK", entetes)
+        return [corps]
+
+    return make_wsgi_app(registry)(environ, start_response)
+
+
+def demarrer_serveur_metrics(port: int) -> tuple[WSGIServer, threading.Thread]:
+    serveur = make_server("", port, _app_wsgi)
+    thread = threading.Thread(target=serveur.serve_forever, daemon=True)
+    thread.start()
+    return serveur, thread
 
 
 def mettre_a_jour_statistiques(stats: Statistiques) -> None:
