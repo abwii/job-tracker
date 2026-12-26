@@ -18,6 +18,7 @@ const { theme, basculerTheme } = useTheme()
         <RouterLink class="nav-link" :to="{ name: 'candidature-creation' }">
           Nouvelle candidature
         </RouterLink>
+        <RouterLink class="nav-link" :to="{ name: 'evolution' }"> Évolution </RouterLink>
         <RouterLink class="nav-link" :to="{ name: 'statistiques' }"> Statistiques </RouterLink>
         <RouterLink class="nav-link" :to="{ name: 'monitoring' }"> Monitoring </RouterLink>
         <button

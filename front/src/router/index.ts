@@ -26,6 +26,11 @@ const router = createRouter({
       props: true,
     },
     {
+      path: '/evolution',
+      name: 'evolution',
+      component: () => import('@/views/EvolutionView.vue'),
+    },
+    {
       path: '/statistiques',
       name: 'statistiques',
       component: () => import('@/views/StatistiquesView.vue'),
