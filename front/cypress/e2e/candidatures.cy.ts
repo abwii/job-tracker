@@ -139,6 +139,34 @@ describe('Parcours candidatures', () => {
     })
   })
 
+  it('permet de changer le statut depuis le Kanban sans glisser-déposer', () => {
+    cy.fixture<CandidaturePayload>('candidature').then((base) => {
+      const entreprise = nomEntrepriseUnique('Kanban')
+
+      cy.creerCandidatureViaApi({ ...base, entreprise, statut: 'envoyee' }).then(
+        (candidature) => {
+          candidaturesCreees.push(candidature.id)
+
+          cy.visit('/kanban')
+          cy.contains('.card', entreprise).find('select').select('entretien')
+
+          cy.contains('.card', entreprise)
+            .find('select')
+            .should('have.value', 'entretien')
+
+          cy.env(['apiUrl']).then(({ apiUrl }) =>
+            cy
+              .request(`${apiUrl}/candidatures/${candidature.id}/historique`)
+              .then((reponse) => {
+                expect(reponse.body).to.have.length(2)
+                expect(reponse.body[1].nouveau_statut).to.eq('entretien')
+              }),
+          )
+        },
+      )
+    })
+  })
+
   describe('Raccourcis clavier', () => {
     it('n ouvre le formulaire de nouvelle candidature', () => {
       cy.visit('/')

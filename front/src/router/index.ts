@@ -26,6 +26,11 @@ const router = createRouter({
       props: true,
     },
     {
+      path: '/kanban',
+      name: 'kanban',
+      component: () => import('@/views/KanbanView.vue'),
+    },
+    {
       path: '/evolution',
       name: 'evolution',
       component: () => import('@/views/EvolutionView.vue'),
