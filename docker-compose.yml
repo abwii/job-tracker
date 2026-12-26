@@ -1,12 +1,14 @@
-# Orchestration locale du projet.
+# Orchestration locale de l'infrastructure (PostgreSQL, Kafka).
 #
-# Deux profils sont utilisés :
-#   - dev  : infrastructure seule (PostgreSQL, Kafka) pour développer l'API,
-#            le worker et le front directement en local.
-#   - full : infrastructure + services applicatifs conteneurisés.
-#
-# Les services applicatifs (api, worker, front) seront ajoutés au profil
-# "full" au fil des tickets correspondants.
+# Le profil "dev" démarre cette infrastructure seule ; l'API, le
+# worker et le front se lancent ensuite directement en local
+# (npm/python) contre elle — voir le README de chaque composant et la
+# section « Démarrage local » du README racine. Le profil "full",
+# listé ici par anticipation, ne conteneurise pour l'instant rien de
+# plus que "dev" : aucun ticket de ce projet n'a eu besoin de
+# conteneuriser aussi les services applicatifs pour le développement
+# local (ils le sont pour le déploiement, voir api/Dockerfile,
+# worker/Dockerfile, front/Dockerfile et infra/k8s/).
 #
 # Variables attendues : voir .env.example (copier en .env avant de lancer).
 

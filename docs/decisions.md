@@ -230,5 +230,222 @@ message plutôt qu'à intervalle régulier.
   broker ; acceptable au volume actuel, à surveiller si le débit
   augmente significativement.
 
-Les décisions suivantes seront ajoutées au fil des tickets (choix
-d'hébergement, etc.).
+## ADR-005 : TypeORM comme ORM de l'API
+
+**Date** : 2026-12-25
+**Ticket** : #3
+
+### Contexte
+
+L'API NestJS a besoin d'un ORM pour PostgreSQL, avec une gestion de
+schéma reproductible (migrations versionnées plutôt qu'une
+synchronisation automatique du schéma à partir des entités, inadaptée
+dès qu'une base contient des données réelles).
+
+### Décision
+
+TypeORM, via `@nestjs/typeorm`. Les entités (`Candidature`,
+`StatutHistorique`) sont annotées par décorateurs, et chaque évolution
+de schéma est une migration versionnée dans
+`api/src/database/migrations/`, générée par
+`npm run migration:generate` puis relue avant d'être committée.
+`synchronize` reste désactivé en toute circonstance (y compris en
+développement), pour que le comportement de la base en local soit
+identique à celui d'un environnement où les migrations sont la seule
+voie d'évolution du schéma.
+
+### Alternatives envisagées
+
+- Prisma : écarté pour rester sur l'intégration NestJS la plus
+  directement documentée et la plus largement utilisée avec ce
+  framework (`@nestjs/typeorm`), plutôt que d'ajouter une couche de
+  génération de client séparée.
+- `synchronize: true` en développement, migrations seulement en
+  production : écarté pour éviter un écart de comportement entre les
+  environnements, source classique de migrations oubliées ou
+  incorrectes découvertes tardivement (illustré par le bug réel
+  rencontré au ticket #23, voir plus bas).
+
+### Conséquences
+
+- Toute évolution du schéma doit passer par une migration explicite,
+  relue avant d'être committée.
+- Un oubli d'exécuter les migrations avant de démarrer l'API se
+  traduit par une erreur `relation "..." does not exist` au premier
+  accès à la table concernée. Ce n'est pas théorique : c'est
+  exactement ce qui a été découvert et corrigé au ticket #23, où le
+  workflow `ci.yml` démarrait l'API contre un PostgreSQL neuf sans
+  avoir exécuté `npm run migration:run` au préalable.
+
+## ADR-006 : statuts dupliqués manuellement entre l'API, le front et le worker
+
+**Date** : 2026-12-25
+**Ticket** : #14
+
+### Contexte
+
+Les cinq statuts de candidature (`envoyee`, `relance`, `entretien`,
+`refus`, `offre`) doivent être identiques et strictement typés dans
+les trois composants : l'énumération TypeScript de l'API
+(`StatutCandidature`), celle du front (`front/src/types/candidature.ts`,
+avec ses libellés d'affichage dans `front/src/constants/statuts.ts`),
+et leur usage comme chaînes de caractères côté worker Python
+(`events.py`, `stats.py`, `processing.py`).
+
+### Décision
+
+Chaque composant déclare sa propre représentation des statuts,
+sans package partagé. La cohérence entre les trois est assurée par les
+tests de chaque composant (dont les tests E2E Cypress, qui passent par
+l'API réelle) plutôt que par un contrat de type partagé au niveau du
+monorepo.
+
+### Alternatives envisagées
+
+- Package TypeScript partagé (`packages/shared-types`) consommé par
+  l'API et le front : écarté pour ce projet, car cela ajoute une étape
+  de build et de publication (ou de lien local) supplémentaire pour un
+  gain limité à cinq valeurs constantes, qui changent rarement. Le
+  worker, en Python, n'aurait de toute façon pas pu consommer ce
+  package TypeScript directement.
+- Schéma JSON ou fichier de configuration unique généré vers chaque
+  langage : écarté, complexité disproportionnée par rapport au
+  périmètre du projet.
+
+### Conséquences
+
+- Un ajout ou un renommage de statut doit être répercuté manuellement
+  dans les trois composants ; aucun mécanisme ne le signale
+  automatiquement si l'un des trois est oublié, hors échec probable
+  d'un test d'intégration ou E2E touchant le statut concerné. Limite
+  assumée, documentée dans `docs/issues/`.
+
+## ADR-007 : schéma du worker géré par un `CREATE TABLE IF NOT EXISTS` idempotent, sans migrations versionnées
+
+**Date** : 2026-12-25
+**Ticket** : #11
+
+### Contexte
+
+Le worker a besoin de deux tables internes, propres à son état dérivé
+(`evenements_traites` pour la déduplication, `candidature_etats` pour
+l'état courant utilisé par les statistiques) — distinctes des tables
+métier (`candidatures`, `statuts_historique`) gérées par les
+migrations TypeORM de l'API.
+
+### Décision
+
+Le worker exécute, à chaque démarrage, un script SQL idempotent
+(`CREATE TABLE IF NOT EXISTS ...`, `ALTER TABLE ... ADD COLUMN IF NOT
+EXISTS ...`) dans `worker/src/worker/db.py`, plutôt que d'adopter un
+outil de migrations versionnées (Alembic ou équivalent).
+
+### Alternatives envisagées
+
+- Alembic : écarté, car le worker ne possède aucune donnée métier —
+  seulement un état dérivé, entièrement reconstructible en rejouant les
+  événements Kafka depuis le début si nécessaire. L'outillage complet
+  d'un système de migrations versionnées n'apporte pas de valeur pour
+  ce volume de schéma (deux tables, quelques colonnes).
+- Laisser l'API gérer ces tables via ses propres migrations TypeORM :
+  écarté pour garder le worker autonome et déployable indépendamment
+  de l'API, sans dépendance d'ordre de démarrage entre les deux.
+
+### Conséquences
+
+- Le worker peut démarrer seul contre une base vide et créer son
+  schéma sans étape manuelle préalable, contrairement à l'API (voir
+  ADR-005).
+- Toute évolution de schéma plus complexe qu'un ajout de colonne
+  (renommage, changement de type, migration de données) devrait être
+  écrite à la main dans ce script, sans garde-fou outillé — limite
+  acceptée au vu de la simplicité actuelle du schéma.
+
+## ADR-008 : hébergement du front sur S3 + CloudFront, de l'API et du worker sur Kubernetes
+
+**Date** : 2026-12-26
+**Ticket** : #19, #20
+
+### Contexte
+
+Le front est une application statique (SPA Vue, servie après build par
+de simples fichiers). L'API et le worker sont des processus
+applicatifs avec état (connexions base de données et Kafka) et
+nécessitent un environnement d'exécution continu.
+
+### Décision
+
+- **Front** : bucket S3 privé servi uniquement via une distribution
+  CloudFront (Origin Access Control, pas d'accès S3 public), avec
+  réécriture des erreurs `403`/`404` vers `/index.html` pour le
+  fallback SPA. Voir `infra/terraform/README.md`.
+- **API et worker** : conteneurisés (Dockerfiles dédiés) et déployés
+  via des manifests Kubernetes (`infra/k8s/`), testés localement avec
+  un cluster `kind`.
+
+### Alternatives envisagées
+
+- Héberger aussi le front dans le cluster Kubernetes (via le
+  Dockerfile `front/Dockerfile` existant, qui sert les fichiers buildés
+  par nginx) : possible et effectivement testé en local avec `kind`
+  (ticket #20), mais le choix de référence pour un environnement cible
+  réel reste S3 + CloudFront, moins coûteux et plus simple à opérer
+  pour un contenu purement statique qui n'a besoin d'aucun calcul
+  serveur.
+- Fonctions serverless (type AWS Lambda) pour l'API : écarté,
+  l'API maintient une connexion Kafka persistante (producteur) peu
+  adaptée à un modèle d'exécution à la demande.
+
+### Conséquences
+
+- Deux mécanismes de déploiement distincts à maintenir (Terraform pour
+  le front, manifests Kubernetes pour l'API et le worker), plutôt
+  qu'un seul pipeline homogène.
+- Le routage interne au cluster (Service/Ingress) n'a pu être vérifié
+  de bout en bout que partiellement dans cet environnement de
+  développement (limite d'hôte, voir `infra/k8s/README.md` et
+  `docs/issues/`) ; le réseau pod-à-pod et les probes, eux, ont été
+  validés avec un vrai cluster `kind`.
+
+## ADR-009 : artefacts de release en archives `.tar.gz`, pas de registre de conteneurs
+
+**Date** : 2026-12-26
+**Ticket** : #24
+
+### Contexte
+
+Le workflow `release.yml` doit produire, pour un tag ou un
+déclenchement manuel, des artefacts correspondant aux images Docker de
+l'API, du worker et du front, attachés à une release GitHub
+consultable.
+
+### Décision
+
+Chaque image est construite puis exportée avec `docker save | gzip`
+en une archive `.tar.gz` par composant, attachée directement à la
+release GitHub (`softprops/action-gh-release`) — sans publication vers
+un registre de conteneurs (Docker Hub, GHCR, ECR...).
+
+### Alternatives envisagées
+
+- Publier les images vers GHCR (GitHub Container Registry), avec la
+  release GitHub ne contenant que des notes renvoyant vers ces images :
+  écarté pour ce ticket, car cela demande une authentification à un
+  registre et élargit le périmètre défini (« build des artefacts »,
+  pas « publication vers un registre ») ; à envisager dans un futur
+  ticket de release si un déploiement continu vers un registre devient
+  nécessaire.
+
+### Conséquences
+
+- Les artefacts sont consultables et téléchargeables directement
+  depuis la page de release GitHub, sans compte de registre ni
+  identifiants supplémentaires pour les récupérer.
+- Récupérer une image nécessite de télécharger l'archive puis
+  `docker load`, un geste supplémentaire par rapport à un simple
+  `docker pull` depuis un registre.
+- La création réelle d'une release par ce workflow n'a pas été
+  vérifiée de bout en bout au moment de son implémentation (ticket
+  #24) — seules les étapes de build et d'export ont été testées
+  réellement, pour éviter de publier une release de test sur le dépôt
+  réel. Voir `docs/issues/`.
