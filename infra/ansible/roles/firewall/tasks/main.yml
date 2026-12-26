@@ -1,0 +1,38 @@
+---
+- name: Installer ufw
+  ansible.builtin.apt:
+    name: ufw
+    state: present
+
+- name: Configurer le filtrage IPv6 d'ufw
+  ansible.builtin.lineinfile:
+    path: /etc/default/ufw
+    regexp: '^IPV6='
+    line: "IPV6={{ 'yes' if firewall_enable_ipv6 else 'no' }}"
+
+- name: Politique par défaut - refuser les connexions entrantes
+  community.general.ufw:
+    direction: incoming
+    policy: deny
+
+- name: Politique par défaut - autoriser les connexions sortantes
+  community.general.ufw:
+    direction: outgoing
+    policy: allow
+
+- name: Autoriser SSH (pour ne pas perdre l'accès à l'hôte)
+  community.general.ufw:
+    rule: allow
+    port: "22"
+    proto: tcp
+
+- name: Autoriser les ports applicatifs
+  community.general.ufw:
+    rule: allow
+    port: "{{ item }}"
+    proto: tcp
+  loop: "{{ firewall_allowed_tcp_ports }}"
+
+- name: Activer ufw
+  community.general.ufw:
+    state: enabled

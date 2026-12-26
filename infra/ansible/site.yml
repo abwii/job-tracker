@@ -1,0 +1,10 @@
+---
+- name: Préparer un hôte Linux pour les services applicatifs
+  hosts: app_servers
+  become: true
+  roles:
+    - cli_tools
+    - app_user
+    - data_dirs
+    - docker
+    - firewall

@@ -1,0 +1,17 @@
+---
+- name: Créer la racine des données applicatives
+  ansible.builtin.file:
+    path: "{{ app_data_root }}"
+    state: directory
+    owner: "{{ app_user }}"
+    group: "{{ app_group }}"
+    mode: "0750"
+
+- name: Créer les répertoires de données
+  ansible.builtin.file:
+    path: "{{ app_data_root }}/{{ item }}"
+    state: directory
+    owner: "{{ app_user }}"
+    group: "{{ app_group }}"
+    mode: "0750"
+  loop: "{{ app_data_dirs }}"
