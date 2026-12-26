@@ -184,5 +184,51 @@ statut de réponse).
   lecture de `candidature_etats` : aucun recalcul ne nécessite de
   rejouer l'historique complet des événements.
 
+---
+
+## ADR-004 : mesure du lag Kafka par watermark interrogé à chaque message
+
+**Date** : 2026-12-26
+**Ticket** : #22
+
+### Contexte
+
+Le dashboard et les règles d'alerte Prometheus (ticket #22) doivent
+pouvoir détecter un lag Kafka anormal côté worker. Jusqu'ici, le
+worker n'exposait qu'un compteur de messages consommés
+(`worker_messages_consommes_total`), insuffisant pour distinguer un
+simple ralentissement du trafic d'un retard de consommation réel.
+
+### Décision
+
+Ajouter une jauge `worker_kafka_consumer_lag_messages` (par
+partition), mise à jour après chaque message traité et commité :
+lag = high watermark de la partition − (offset traité + 1), jamais
+négatif. Le watermark est interrogé via
+`Consumer.get_watermark_offsets(..., cached=False)` à chaque
+message plutôt qu'à intervalle régulier.
+
+### Alternatives envisagées
+
+- Rafraîchir le watermark toutes les N secondes via un minuteur
+  séparé plutôt qu'à chaque message : écarté pour l'instant, par
+  simplicité (pas de minuteur ni d'état supplémentaire à gérer) — le
+  débit attendu de cette application rend l'aller-retour broker
+  supplémentaire par message négligeable. À revoir si le débit réel
+  constaté en production rend ce coût significatif.
+- Utiliser un exporter Kafka dédié (type `kafka-exporter`) lisant les
+  offsets committés sur le broker : écarté pour ce ticket, car cela
+  ajoute un composant d'infrastructure supplémentaire hors du
+  périmètre défini (dashboard et règles à partir des métriques déjà
+  exposées par l'API et le worker).
+
+### Conséquences
+
+- Le lag est désormais mesurable par partition et exploitable pour
+  une alerte Prometheus dédiée.
+- Chaque message traité coûte un appel réseau supplémentaire au
+  broker ; acceptable au volume actuel, à surveiller si le débit
+  augmente significativement.
+
 Les décisions suivantes seront ajoutées au fil des tickets (choix
 d'hébergement, etc.).

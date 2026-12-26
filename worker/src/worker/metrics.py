@@ -39,6 +39,14 @@ delai_moyen_premiere_reponse_jours = Gauge(
     registry=registry,
 )
 
+lag_kafka_messages = Gauge(
+    "worker_kafka_consumer_lag_messages",
+    "Nombre de messages non encore consommés sur une partition "
+    "(high watermark - dernier offset traité).",
+    ["partition"],
+    registry=registry,
+)
+
 # Initialisées à NaN : avant le premier calcul réel, 0 laisserait croire à un
 # taux de réponse ou un délai réellement nul plutôt qu'à une absence de donnée.
 taux_reponse.set(math.nan)
@@ -55,4 +63,19 @@ def mettre_a_jour_statistiques(stats: Statistiques) -> None:
         stats.delai_moyen_premiere_reponse_jours
         if stats.delai_moyen_premiere_reponse_jours is not None
         else math.nan
+    )
+
+
+def calculer_lag(high_watermark: int, offset_traite: int) -> int:
+    """Nombre de messages restant à consommer après avoir traité `offset_traite`.
+
+    Jamais négatif : un watermark momentanément obsolète (lu juste avant la
+    publication d'un nouveau message) ne doit pas afficher un lag négatif.
+    """
+    return max(high_watermark - (offset_traite + 1), 0)
+
+
+def mettre_a_jour_lag(partition: int, high_watermark: int, offset_traite: int) -> None:
+    lag_kafka_messages.labels(partition=str(partition)).set(
+        calculer_lag(high_watermark, offset_traite)
     )

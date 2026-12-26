@@ -1,0 +1,72 @@
+rule_files:
+  - alerts.yml
+
+evaluation_interval: 1m
+
+tests:
+  # TauxErreur5xxEleve : 20 % des requêtes sont en erreur 5xx en continu.
+  - interval: 1m
+    input_series:
+      - series: 'http_requests_total{job="api", status_code="200"}'
+        values: "0+40x20"
+      - series: 'http_requests_total{job="api", status_code="500"}'
+        values: "0+10x20"
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: TauxErreur5xxEleve
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: TauxErreur5xxEleve
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+            exp_annotations:
+              summary: "Taux d'erreurs 5xx élevé sur l'API"
+              description: >-
+                Plus de 5 % des requêtes HTTP de l'API ont renvoyé une erreur
+                5xx sur les 5 dernières minutes.
+
+  # LagKafkaAnormal : le lag dépasse 1000 messages en continu sur la partition 0.
+  - interval: 1m
+    input_series:
+      - series: 'worker_kafka_consumer_lag_messages{partition="0"}'
+        values: "1500+0x20"
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: LagKafkaAnormal
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: LagKafkaAnormal
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              partition: "0"
+            exp_annotations:
+              summary: "Lag Kafka anormal sur le worker"
+              description: >-
+                Le worker accuse un retard de plus de 1000 messages non
+                consommés sur la partition 0 depuis plus de 10 minutes.
+
+  # ServiceIndisponible : le worker ne répond plus pendant 2 minutes.
+  - interval: 1m
+    input_series:
+      - series: 'up{job="api"}'
+        values: "1+0x20"
+      - series: 'up{job="worker"}'
+        values: "1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0"
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: ServiceIndisponible
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: ServiceIndisponible
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              job: worker
+            exp_annotations:
+              summary: "Absence de métriques pour worker"
+              description: >-
+                Prometheus n'a pas pu récupérer les métriques du service
+                worker depuis plus de 2 minutes : le service est
+                probablement indisponible.

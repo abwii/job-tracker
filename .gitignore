@@ -38,6 +38,7 @@ infra/k8s/secret.yaml
 # Couverture de tests
 coverage/
 htmlcov/
+.coverage
 
 # Front (Vite/TypeScript)
 *.local
