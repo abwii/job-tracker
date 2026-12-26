@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import ModaleConfirmation from '@/components/ModaleConfirmation.vue'
 import { LIBELLES_STATUT, STATUTS } from '@/constants/statuts'
@@ -7,6 +7,7 @@ import { listerCandidatures, supprimerCandidature } from '@/services/candidature
 import type { ApiError } from '@/services/http'
 import type { Candidature, PaginatedResult } from '@/types/candidature'
 import { StatutCandidature } from '@/types/candidature'
+import { SEUIL_SANS_REPONSE_JOURS, estSansReponseDepuisLongtemps, joursEcoulesDepuis } from '@/utils/alertes'
 import { formaterDate } from '@/utils/dates'
 
 const TAILLE_PAGE = 10
@@ -31,6 +32,10 @@ const candidatureASupprimer = ref<Candidature | null>(null)
 const suppressionEnCours = ref(false)
 const messageSucces = ref<string | null>(null)
 const erreurSuppression = ref<string | null>(null)
+
+const nombreSansReponseAffichees = computed(
+  () => resultat.value?.data.filter(estSansReponseDepuisLongtemps).length ?? 0,
+)
 
 async function chargerListe(): Promise<void> {
   chargementListe.value = true
@@ -192,6 +197,11 @@ onUnmounted(() => {
   <div v-else-if="chargementListe" class="text-body-secondary">Chargement…</div>
 
   <template v-else-if="resultat">
+    <div v-if="nombreSansReponseAffichees > 0" class="alert alert-warning" role="alert">
+      {{ nombreSansReponseAffichees }} candidature(s) affichée(s) sans réponse depuis plus de
+      {{ SEUIL_SANS_REPONSE_JOURS }} jours.
+    </div>
+
     <p v-if="resultat.data.length === 0" class="text-body-secondary">
       Aucune candidature ne correspond à ces critères.
     </p>
@@ -217,6 +227,13 @@ onUnmounted(() => {
           <td>{{ formaterDate(candidature.date) }}</td>
           <td>
             <span class="badge text-bg-secondary">{{ LIBELLES_STATUT[candidature.statut] }}</span>
+            <span
+              v-if="estSansReponseDepuisLongtemps(candidature)"
+              class="badge text-bg-warning ms-1"
+              :title="`Sans réponse depuis ${joursEcoulesDepuis(candidature.date)} jours`"
+            >
+              ⏳ {{ joursEcoulesDepuis(candidature.date) }} j
+            </span>
           </td>
           <td class="text-end">
             <button
