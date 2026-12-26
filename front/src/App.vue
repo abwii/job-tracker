@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ToastContainer from '@/components/ToastContainer.vue'
 import { useTheme } from '@/composables/theme'
 
 const { theme, basculerTheme } = useTheme()
@@ -32,4 +33,6 @@ const { theme, basculerTheme } = useTheme()
   <main class="container pb-5">
     <RouterView />
   </main>
+
+  <ToastContainer />
 </template>

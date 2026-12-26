@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useToasts } from '@/composables/toasts'
 import { LIBELLES_STATUT, STATUTS } from '@/constants/statuts'
 import { creerCandidature, modifierCandidature, obtenirCandidature } from '@/services/candidatures'
 import type { ApiError } from '@/services/http'
@@ -8,6 +9,7 @@ import { StatutCandidature } from '@/types/candidature'
 
 const route = useRoute()
 const router = useRouter()
+const { notifierSucces, notifierErreur } = useToasts()
 
 const id = computed(() => (typeof route.params.id === 'string' ? route.params.id : null))
 const modeEdition = computed(() => id.value !== null)
@@ -22,7 +24,7 @@ const formulaire = reactive({
 })
 
 const erreursChamps = reactive<Record<string, string>>({})
-const erreurApi = ref<string | null>(null)
+const erreurChargement = ref<string | null>(null)
 const chargement = ref(false)
 const envoiEnCours = ref(false)
 
@@ -65,7 +67,7 @@ async function chargerCandidatureExistante(): Promise<void> {
   if (!id.value) return
 
   chargement.value = true
-  erreurApi.value = null
+  erreurChargement.value = null
 
   try {
     const candidature = await obtenirCandidature(id.value)
@@ -76,14 +78,13 @@ async function chargerCandidatureExistante(): Promise<void> {
     formulaire.lien_annonce = candidature.lien_annonce ?? ''
     formulaire.notes = candidature.notes ?? ''
   } catch (e) {
-    erreurApi.value = (e as ApiError).message
+    erreurChargement.value = (e as ApiError).message
   } finally {
     chargement.value = false
   }
 }
 
 async function soumettre(): Promise<void> {
-  erreurApi.value = null
   if (!valider()) return
 
   envoiEnCours.value = true
@@ -102,9 +103,10 @@ async function soumettre(): Promise<void> {
       ? await modifierCandidature(id.value as string, payload)
       : await creerCandidature(payload)
 
+    notifierSucces(modeEdition.value ? 'Candidature modifiée.' : 'Candidature créée.')
     router.push({ name: 'candidature-detail', params: { id: candidature.id } })
   } catch (e) {
-    erreurApi.value = (e as ApiError).message
+    notifierErreur((e as ApiError).message)
   } finally {
     envoiEnCours.value = false
   }
@@ -116,11 +118,11 @@ onMounted(chargerCandidatureExistante)
 <template>
   <h1 class="h3 mb-3">{{ modeEdition ? 'Modifier la candidature' : 'Nouvelle candidature' }}</h1>
 
-  <div v-if="chargement" class="text-body-secondary">Chargement…</div>
+  <div v-if="erreurChargement" class="alert alert-danger" role="alert">{{ erreurChargement }}</div>
+
+  <div v-else-if="chargement" class="text-body-secondary">Chargement…</div>
 
   <form v-else novalidate @submit.prevent="soumettre">
-    <div v-if="erreurApi" class="alert alert-danger" role="alert">{{ erreurApi }}</div>
-
     <div class="mb-3">
       <label for="entreprise" class="form-label">Entreprise</label>
       <input
