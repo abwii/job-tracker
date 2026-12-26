@@ -13,4 +13,9 @@ export class MetricsController {
     res.setHeader('Content-Type', this.metricsService.contentType);
     return this.metricsService.getMetrics();
   }
+
+  @Get('json')
+  getMetricsAsJson(): ReturnType<MetricsService['getMetricsAsJson']> {
+    return this.metricsService.getMetricsAsJson();
+  }
 }

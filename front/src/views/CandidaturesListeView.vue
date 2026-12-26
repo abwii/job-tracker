@@ -1,12 +1,13 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import ModaleConfirmation from '@/components/ModaleConfirmation.vue'
+import { useToasts } from '@/composables/toasts'
 import { LIBELLES_STATUT, STATUTS } from '@/constants/statuts'
 import { listerCandidatures, supprimerCandidature } from '@/services/candidatures'
 import type { ApiError } from '@/services/http'
 import type { Candidature, PaginatedResult } from '@/types/candidature'
 import { StatutCandidature } from '@/types/candidature'
+import { SEUIL_SANS_REPONSE_JOURS, estSansReponseDepuisLongtemps, joursEcoulesDepuis } from '@/utils/alertes'
 import { candidaturesVersCsv, candidaturesVersJson, telechargerFichier } from '@/utils/export'
 import { formaterDate } from '@/utils/dates'
 
@@ -14,8 +15,7 @@ const TAILLE_PAGE = 10
 const TAILLE_PAGE_EXPORT = 100
 const DELAI_DEBOUNCE_MS = 300
 
-const route = useRoute()
-const router = useRouter()
+const { notifierSucces, notifierErreur } = useToasts()
 
 const recherche = ref('')
 const statutSelectionne = ref<StatutCandidature | null>(null)
@@ -31,8 +31,10 @@ let minuteurDebounce: ReturnType<typeof setTimeout> | undefined
 const modaleSuppression = ref<InstanceType<typeof ModaleConfirmation> | null>(null)
 const candidatureASupprimer = ref<Candidature | null>(null)
 const suppressionEnCours = ref(false)
-const messageSucces = ref<string | null>(null)
-const erreurSuppression = ref<string | null>(null)
+
+const nombreSansReponseAffichees = computed(
+  () => resultat.value?.data.filter(estSansReponseDepuisLongtemps).length ?? 0,
+)
 
 const exportEnCours = ref(false)
 const erreurExport = ref<string | null>(null)
@@ -149,7 +151,6 @@ async function exporter(format: 'csv' | 'json'): Promise<void> {
 
 function demanderSuppression(candidature: Candidature): void {
   candidatureASupprimer.value = candidature
-  erreurSuppression.value = null
   modaleSuppression.value?.ouvrir()
 }
 
@@ -158,15 +159,13 @@ async function confirmerSuppression(): Promise<void> {
   if (!candidature) return
 
   suppressionEnCours.value = true
-  erreurSuppression.value = null
-  messageSucces.value = null
 
   try {
     await supprimerCandidature(candidature.id)
-    messageSucces.value = `La candidature « ${candidature.entreprise} » a été supprimée.`
+    notifierSucces(`La candidature « ${candidature.entreprise} » a été supprimée.`)
     await Promise.all([chargerListe(), chargerCompteurs()])
   } catch (e) {
-    erreurSuppression.value = (e as ApiError).message
+    notifierErreur((e as ApiError).message)
   } finally {
     suppressionEnCours.value = false
     candidatureASupprimer.value = null
@@ -174,11 +173,6 @@ async function confirmerSuppression(): Promise<void> {
 }
 
 onMounted(() => {
-  if (route.query.supprimee) {
-    messageSucces.value = 'La candidature a été supprimée.'
-    router.replace({ query: {} })
-  }
-
   chargerListe()
   chargerCompteurs()
 })
@@ -251,25 +245,16 @@ onUnmounted(() => {
     </button>
   </div>
 
-  <div v-if="messageSucces" class="alert alert-success alert-dismissible" role="alert">
-    {{ messageSucces }}
-    <button type="button" class="btn-close" @click="messageSucces = null" aria-label="Fermer"></button>
-  </div>
-  <div v-if="erreurSuppression" class="alert alert-danger alert-dismissible" role="alert">
-    {{ erreurSuppression }}
-    <button
-      type="button"
-      class="btn-close"
-      @click="erreurSuppression = null"
-      aria-label="Fermer"
-    ></button>
-  </div>
-
   <div v-if="erreur" class="alert alert-danger" role="alert">{{ erreur }}</div>
 
   <div v-else-if="chargementListe" class="text-body-secondary">Chargement…</div>
 
   <template v-else-if="resultat">
+    <div v-if="nombreSansReponseAffichees > 0" class="alert alert-warning" role="alert">
+      {{ nombreSansReponseAffichees }} candidature(s) affichée(s) sans réponse depuis plus de
+      {{ SEUIL_SANS_REPONSE_JOURS }} jours.
+    </div>
+
     <p v-if="resultat.data.length === 0" class="text-body-secondary">
       Aucune candidature ne correspond à ces critères.
     </p>
@@ -295,6 +280,13 @@ onUnmounted(() => {
           <td>{{ formaterDate(candidature.date) }}</td>
           <td>
             <span class="badge text-bg-secondary">{{ LIBELLES_STATUT[candidature.statut] }}</span>
+            <span
+              v-if="estSansReponseDepuisLongtemps(candidature)"
+              class="badge text-bg-warning ms-1"
+              :title="`Sans réponse depuis ${joursEcoulesDepuis(candidature.date)} jours`"
+            >
+              ⏳ {{ joursEcoulesDepuis(candidature.date) }} j
+            </span>
           </td>
           <td class="text-end">
             <button
