@@ -75,6 +75,12 @@ export class CandidaturesService {
       );
     }
 
+    if (query.tag) {
+      queryBuilder.andWhere(':tag = ANY(candidature.tags)', {
+        tag: query.tag,
+      });
+    }
+
     const [data, total] = await queryBuilder.getManyAndCount();
 
     return {

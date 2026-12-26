@@ -93,6 +93,24 @@ describe('Candidatures (e2e)', () => {
         .send({ ...payloadValide, statut: 'inconnu' })
         .expect(400);
     });
+
+    it('crée une candidature avec des tags et les renvoie tels quels', async () => {
+      const response = await request(app.getHttpServer())
+        .post('/candidatures')
+        .send({ ...payloadValide, tags: ['remote', 'prioritaire'] })
+        .expect(201);
+
+      expect(response.body.tags).toEqual(['remote', 'prioritaire']);
+    });
+
+    it('crée une candidature sans tags avec une liste vide par défaut', async () => {
+      const response = await request(app.getHttpServer())
+        .post('/candidatures')
+        .send(payloadValide)
+        .expect(201);
+
+      expect(response.body.tags).toEqual([]);
+    });
   });
 
   describe('GET /candidatures', () => {
@@ -117,6 +135,23 @@ describe('Candidatures (e2e)', () => {
         total: 1,
         totalPages: 1,
       });
+    });
+
+    it('filtre les candidatures par tag', async () => {
+      await request(app.getHttpServer())
+        .post('/candidatures')
+        .send({ ...payloadValide, tags: ['remote'] });
+      await request(app.getHttpServer())
+        .post('/candidatures')
+        .send({ ...payloadValide, entreprise: 'Globex', tags: ['sur-place'] });
+
+      const response = await request(app.getHttpServer())
+        .get('/candidatures')
+        .query({ tag: 'remote' })
+        .expect(200);
+
+      expect(response.body.data).toHaveLength(1);
+      expect(response.body.data[0].entreprise).toBe(payloadValide.entreprise);
     });
   });
 

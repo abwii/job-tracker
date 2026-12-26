@@ -19,7 +19,15 @@ const formulaire = reactive({
   statut: StatutCandidature.ENVOYEE,
   lien_annonce: '',
   notes: '',
+  tagsTexte: '',
 })
+
+function tagsDepuisTexte(texte: string): string[] {
+  return texte
+    .split(',')
+    .map((tag) => tag.trim())
+    .filter((tag) => tag.length > 0)
+}
 
 const erreursChamps = reactive<Record<string, string>>({})
 const erreurApi = ref<string | null>(null)
@@ -75,6 +83,7 @@ async function chargerCandidatureExistante(): Promise<void> {
     formulaire.statut = candidature.statut
     formulaire.lien_annonce = candidature.lien_annonce ?? ''
     formulaire.notes = candidature.notes ?? ''
+    formulaire.tagsTexte = candidature.tags.join(', ')
   } catch (e) {
     erreurApi.value = (e as ApiError).message
   } finally {
@@ -96,6 +105,7 @@ async function soumettre(): Promise<void> {
       statut: formulaire.statut,
       lien_annonce: formulaire.lien_annonce.trim() || undefined,
       notes: formulaire.notes.trim() || undefined,
+      tags: tagsDepuisTexte(formulaire.tagsTexte),
     }
 
     const candidature = modeEdition.value
@@ -188,6 +198,17 @@ onMounted(chargerCandidatureExistante)
     <div class="mb-3">
       <label for="notes" class="form-label">Notes (optionnel)</label>
       <textarea id="notes" v-model="formulaire.notes" class="form-control" rows="3"></textarea>
+    </div>
+
+    <div class="mb-3">
+      <label for="tags" class="form-label">Tags (optionnel, séparés par des virgules)</label>
+      <input
+        id="tags"
+        v-model="formulaire.tagsTexte"
+        type="text"
+        class="form-control"
+        placeholder="Ex. remote, prioritaire"
+      />
     </div>
 
     <button type="submit" class="btn btn-primary" :disabled="envoiEnCours">
