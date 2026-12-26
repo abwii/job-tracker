@@ -1,0 +1,46 @@
+groups:
+  - name: job-tracker.api
+    rules:
+      - alert: TauxErreur5xxEleve
+        expr: >-
+          (
+            sum(rate(http_requests_total{job="api", status_code=~"5.."}[5m]))
+            /
+            sum(rate(http_requests_total{job="api"}[5m]))
+          ) > 0.05
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Taux d'erreurs 5xx élevé sur l'API"
+          description: >-
+            Plus de 5 % des requêtes HTTP de l'API ont renvoyé une erreur
+            5xx sur les 5 dernières minutes.
+
+  - name: job-tracker.worker
+    rules:
+      - alert: LagKafkaAnormal
+        expr: worker_kafka_consumer_lag_messages > 1000
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Lag Kafka anormal sur le worker"
+          description: >-
+            Le worker accuse un retard de plus de 1000 messages non
+            consommés sur la partition {{ $labels.partition }} depuis
+            plus de 10 minutes.
+
+  - name: job-tracker.disponibilite
+    rules:
+      - alert: ServiceIndisponible
+        expr: up{job=~"api|worker"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Absence de métriques pour {{ $labels.job }}"
+          description: >-
+            Prometheus n'a pas pu récupérer les métriques du service
+            {{ $labels.job }} depuis plus de 2 minutes : le service est
+            probablement indisponible.

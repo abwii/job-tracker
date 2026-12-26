@@ -1,0 +1,23 @@
+# Configuration Prometheus : scrape des endpoints /metrics de l'API et
+# du worker, et chargement des règles d'alerte (voir rules/alerts.yml).
+#
+# Les cibles utilisent les noms de Service Kubernetes (infra/k8s/) :
+# à adapter (ex. localhost:3000, localhost:9100) pour un usage hors
+# cluster, via docker-compose par exemple.
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files:
+  - "rules/*.yml"
+
+scrape_configs:
+  - job_name: api
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["api:3000"]
+
+  - job_name: worker
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["worker:9100"]

@@ -3,8 +3,10 @@ from __future__ import annotations
 import urllib.request
 
 from worker.metrics import (
+    calculer_lag,
     demarrer_serveur_metrics,
     messages_consommes_total,
+    mettre_a_jour_lag,
     mettre_a_jour_statistiques,
 )
 from worker.stats import Statistiques
@@ -58,6 +60,30 @@ def test_les_statistiques_indisponibles_sont_exposees_en_nan():
 
         assert "worker_taux_reponse NaN" in corps
         assert "worker_delai_moyen_premiere_reponse_jours NaN" in corps
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def test_le_lag_est_la_difference_entre_le_watermark_et_loffset_traite():
+    assert calculer_lag(high_watermark=10, offset_traite=7) == 2
+
+
+def test_le_lag_ne_descend_jamais_sous_zero():
+    assert calculer_lag(high_watermark=5, offset_traite=9) == 0
+
+
+def test_la_jauge_de_lag_est_exposee_par_partition():
+    server, _thread = demarrer_serveur_metrics(0)
+    port = server.server_port
+
+    try:
+        mettre_a_jour_lag(partition=0, high_watermark=12, offset_traite=9)
+
+        with urllib.request.urlopen(f"http://localhost:{port}/metrics") as response:
+            corps = response.read().decode("utf-8")
+
+        assert 'worker_kafka_consumer_lag_messages{partition="0"} 2.0' in corps
     finally:
         server.shutdown()
         server.server_close()

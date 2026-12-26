@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 import logging
 
-from confluent_kafka import Consumer, KafkaException
+from confluent_kafka import Consumer, KafkaException, TopicPartition
 from pydantic import ValidationError
 
 from worker.config import Settings
@@ -13,6 +13,7 @@ from worker.metrics import (
     erreurs_deserialisation_total,
     messages_consommes_total,
     messages_dupliques_total,
+    mettre_a_jour_lag,
     mettre_a_jour_statistiques,
 )
 from worker.processing import traiter_evenement
@@ -62,8 +63,9 @@ class KafkaStatusChangedConsumer:
                 if message.error():
                     raise KafkaException(message.error())
 
-                self._handle_message(connection, message.value())
+                self._handle_message(connection, message)
                 self.consumer.commit(message=message, asynchronous=False)
+                self._actualiser_lag(message)
         finally:
             self.consumer.close()
             connection.close()
@@ -71,7 +73,8 @@ class KafkaStatusChangedConsumer:
     def stop(self) -> None:
         self._running = False
 
-    def _handle_message(self, connection, raw_value: bytes) -> None:
+    def _handle_message(self, connection, message) -> None:
+        raw_value = message.value()
         try:
             payload = json.loads(raw_value)
             event = StatusChangedEvent.model_validate(payload)
@@ -109,3 +112,25 @@ class KafkaStatusChangedConsumer:
             )
         else:
             messages_dupliques_total.inc()
+
+    def _actualiser_lag(self, message) -> None:
+        """Met à jour la jauge de lag après chaque message traité et commité.
+
+        Interroge le watermark à chaque message plutôt qu'à intervalle
+        régulier : un aller-retour broker de plus par message est négligeable
+        au débit attendu de cette application, et ce choix évite de maintenir
+        un minuteur séparé. Voir docs/decisions.md (ADR-004).
+        """
+        partition = TopicPartition(message.topic(), message.partition())
+        try:
+            _low, high = self.consumer.get_watermark_offsets(
+                partition, timeout=1.0, cached=False
+            )
+        except KafkaException as error:
+            logger.warning(
+                "Impossible de récupérer le watermark Kafka pour calculer le lag",
+                extra={"context": {"partition": message.partition(), "error": str(error)}},
+            )
+            return
+
+        mettre_a_jour_lag(message.partition(), high, message.offset())
