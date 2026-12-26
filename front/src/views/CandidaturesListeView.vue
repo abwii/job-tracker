@@ -8,9 +8,11 @@ import type { ApiError } from '@/services/http'
 import type { Candidature, PaginatedResult } from '@/types/candidature'
 import { StatutCandidature } from '@/types/candidature'
 import { SEUIL_SANS_REPONSE_JOURS, estSansReponseDepuisLongtemps, joursEcoulesDepuis } from '@/utils/alertes'
+import { candidaturesVersCsv, candidaturesVersJson, telechargerFichier } from '@/utils/export'
 import { formaterDate } from '@/utils/dates'
 
 const TAILLE_PAGE = 10
+const TAILLE_PAGE_EXPORT = 100
 const DELAI_DEBOUNCE_MS = 300
 
 const { notifierSucces, notifierErreur } = useToasts()
@@ -33,6 +35,9 @@ const suppressionEnCours = ref(false)
 const nombreSansReponseAffichees = computed(
   () => resultat.value?.data.filter(estSansReponseDepuisLongtemps).length ?? 0,
 )
+
+const exportEnCours = ref(false)
+const erreurExport = ref<string | null>(null)
 
 async function chargerListe(): Promise<void> {
   chargementListe.value = true
@@ -96,6 +101,54 @@ function changerPage(nouvellePage: number): void {
   chargerListe()
 }
 
+async function obtenirToutesLesCandidaturesFiltrees(): Promise<Candidature[]> {
+  const toutes: Candidature[] = []
+  let pageCourante = 1
+  let totalPages = 1
+
+  do {
+    const resultatPage = await listerCandidatures({
+      page: pageCourante,
+      pageSize: TAILLE_PAGE_EXPORT,
+      statut: statutSelectionne.value ?? undefined,
+      recherche: recherche.value || undefined,
+    })
+    toutes.push(...resultatPage.data)
+    totalPages = resultatPage.meta.totalPages
+    pageCourante += 1
+  } while (pageCourante <= totalPages)
+
+  return toutes
+}
+
+async function exporter(format: 'csv' | 'json'): Promise<void> {
+  exportEnCours.value = true
+  erreurExport.value = null
+
+  try {
+    const candidatures = await obtenirToutesLesCandidaturesFiltrees()
+    const horodatage = new Date().toISOString().slice(0, 10)
+
+    if (format === 'csv') {
+      telechargerFichier(
+        candidaturesVersCsv(candidatures),
+        `candidatures-${horodatage}.csv`,
+        'text/csv;charset=utf-8',
+      )
+    } else {
+      telechargerFichier(
+        candidaturesVersJson(candidatures),
+        `candidatures-${horodatage}.json`,
+        'application/json',
+      )
+    }
+  } catch (e) {
+    erreurExport.value = (e as ApiError).message
+  } finally {
+    exportEnCours.value = false
+  }
+}
+
 function demanderSuppression(candidature: Candidature): void {
   candidatureASupprimer.value = candidature
   modaleSuppression.value?.ouvrir()
@@ -130,7 +183,32 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <h1 class="h3 mb-3">Candidatures</h1>
+  <div class="d-flex justify-content-between align-items-start mb-3">
+    <h1 class="h3 mb-0">Candidatures</h1>
+    <div class="d-flex gap-2">
+      <button
+        type="button"
+        class="btn btn-outline-secondary btn-sm"
+        :disabled="exportEnCours"
+        @click="exporter('csv')"
+      >
+        Exporter en CSV
+      </button>
+      <button
+        type="button"
+        class="btn btn-outline-secondary btn-sm"
+        :disabled="exportEnCours"
+        @click="exporter('json')"
+      >
+        Exporter en JSON
+      </button>
+    </div>
+  </div>
+
+  <div v-if="erreurExport" class="alert alert-danger alert-dismissible" role="alert">
+    {{ erreurExport }}
+    <button type="button" class="btn-close" @click="erreurExport = null" aria-label="Fermer"></button>
+  </div>
 
   <div class="mb-3 col-md-6">
     <label for="recherche" class="form-label">Recherche (entreprise ou poste)</label>
