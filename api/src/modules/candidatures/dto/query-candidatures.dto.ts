@@ -34,4 +34,12 @@ export class QueryCandidaturesDto {
   @IsOptional()
   @IsString()
   recherche?: string;
+
+  @ApiPropertyOptional({
+    example: 'remote',
+    description: 'Filtrer les candidatures portant ce tag',
+  })
+  @IsOptional()
+  @IsString()
+  tag?: string;
 }
