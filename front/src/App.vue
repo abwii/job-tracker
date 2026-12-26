@@ -1,8 +1,15 @@
 <script setup lang="ts">
+import { ref } from 'vue'
+import AideRaccourcisModal from '@/components/AideRaccourcisModal.vue'
 import ToastContainer from '@/components/ToastContainer.vue'
+import { useRaccourcisClavier } from '@/composables/raccourcisClavier'
 import { useTheme } from '@/composables/theme'
 
 const { theme, basculerTheme } = useTheme()
+
+const modaleAide = ref<InstanceType<typeof AideRaccourcisModal> | null>(null)
+
+useRaccourcisClavier(() => modaleAide.value?.ouvrir())
 </script>
 
 <template>
@@ -21,6 +28,9 @@ const { theme, basculerTheme } = useTheme()
         <RouterLink class="nav-link" :to="{ name: 'evolution' }"> Évolution </RouterLink>
         <RouterLink class="nav-link" :to="{ name: 'statistiques' }"> Statistiques </RouterLink>
         <RouterLink class="nav-link" :to="{ name: 'monitoring' }"> Monitoring </RouterLink>
+        <button type="button" class="btn btn-link nav-link" @click="modaleAide?.ouvrir()">
+          Raccourcis (?)
+        </button>
         <button
           type="button"
           class="btn btn-outline-light btn-sm"
@@ -37,5 +47,6 @@ const { theme, basculerTheme } = useTheme()
     <RouterView />
   </main>
 
+  <AideRaccourcisModal ref="modaleAide" />
   <ToastContainer />
 </template>
